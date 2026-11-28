@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=fix28e';
-import { World } from './world.js?v=fix28e';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=fix28e';
-import { Sound } from './audio.js?v=fix28e';
-import { Particles, Skids, Fireworks } from './fx.js?v=fix28e';
-import { Weather } from './weather.js?v=fix28e';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=fix28e';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=fix28e';
-import { Net, newCode, loadTurn } from './net.js?v=fix28e';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=fix28e';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=fix28e';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=fix28e';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=tiers28f';
+import { World } from './world.js?v=tiers28f';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=tiers28f';
+import { Sound } from './audio.js?v=tiers28f';
+import { Particles, Skids, Fireworks } from './fx.js?v=tiers28f';
+import { Weather } from './weather.js?v=tiers28f';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=tiers28f';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=tiers28f';
+import { Net, newCode, loadTurn } from './net.js?v=tiers28f';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=tiers28f';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=tiers28f';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=tiers28f';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -172,6 +172,11 @@ function vipExtras(car, x) {
 }
 if (VIP_REVOKED.includes(store.get('apexgp-vip-code'))) { store.set('apexgp-vip', '0'); store.set('apexgp-vip-code', ''); }   // a code the owner switched off
 const isVip = () => store.get('apexgp-vip') === '1';
+/* what free players get: F1 on 8 famous tracks, in Quick Race, Time Trial and online. Everything else is VIP. */
+const FREE_TRACKS = ['melbourne', 'sakhir', 'montecarlo', 'silverstone', 'spa', 'monza', 'austin', 'saopaulo'];
+const trackVip = d => !!d && (d.vip || !FREE_TRACKS.includes(d.id));
+const seriesVip = id => id !== 'f1';
+const modeVip = m => m === 'champ' || m === 'derby';
 const myLivery = () => settings.livery >= VIP_FROM && !isVip() ? 0 : settings.livery;
 function vipFinish(car, k) {
   const v = VIP_LIV[k], m = car && car.mats && car.mats.body; if (!v || !m) return;
@@ -244,7 +249,8 @@ async function vipVerify() {
   const legacy = !tok;
   store.set('apexgp-vip', '0'); store.set('apexgp-vip-token', '');
   if (legacy) store.set('apexgp-vip-reenter', '1');
-  if (SERIES[settings.series] && SERIES[settings.series].vip) settings.series = 'f1';
+  if (seriesVip(settings.series)) settings.series = 'f1';
+  if (modeVip(settings.mode)) settings.mode = 'race';
   if (settings.mode === 'derby') settings.mode = 'race';
   if (typeof window.__vipChanged === 'function') window.__vipChanged(legacy);
 }
@@ -306,7 +312,8 @@ const fireworks = new Fireworks(scene);
 const skids = new Skids(scene);
 
 const settings = Object.assign({ steer: 'normal', series: 'f1', lmClass: 'hyper', track: 0, mode: 'race', laps: 5, opp: 9, ai: 50, line: 'off', livery: 0, quali: 'on', weather: 'random', damage: 'sim', champType: 'real' }, store.json('apexgp2-settings', {}));
-if (SERIES[settings.series] && SERIES[settings.series].vip && store.get('apexgp-vip') !== '1') settings.series = 'f1';
+if (seriesVip(settings.series) && store.get('apexgp-vip') !== '1') settings.series = 'f1';
+if (modeVip(settings.mode) && store.get('apexgp-vip') !== '1') settings.mode = 'race';
 if (settings.mode === 'derby' && store.get('apexgp-vip') !== '1') settings.mode = 'race';   // the bus derby is VIP only   // VIP-only series need a code
 if (settings.track >= TRACKS.length) settings.track = 0;
 if (typeof settings.diff === 'string') { settings.ai = { easy: 25, medium: 50, hard: 72 }[settings.diff] ?? 50; delete settings.diff; }
@@ -2983,11 +2990,14 @@ function ocSubmitResults(rows) {
 
 /* ---------------- Menu ---------------- */
 function refreshMenu() {
+  if (!isVip()) { if (seriesVip(settings.series)) { settings.series = 'f1'; applySeries('f1'); } if (modeVip(settings.mode)) settings.mode = 'race'; }
+  document.querySelectorAll('.seg[data-opt="series"] button').forEach(b => b.classList.toggle('locked', !isVip() && seriesVip(b.dataset.v)));
+  document.querySelectorAll('.seg[data-opt="mode"] button').forEach(b => b.classList.toggle('locked', !isVip() && modeVip(b.dataset.v)));
   { // calendar: only this series' tracks, numbered in calendar order
     // championship: the series' real calendar; other modes: every track, the series' own calendar first
     const building = buildingCustom(), picks = idsToIdx(customCal());
     const cal = building ? [...new Set(picks)] : calIdx(), list = settings.mode === 'champ' && !building ? cal : cal.concat(TRACKS.map((_, i) => i).filter(i => !cal.includes(i)));
-    if (!list.includes(settings.track) || (TRACKS[settings.track].vip && !isVip())) settings.track = list[0];
+    if (!list.includes(settings.track) || (trackVip(TRACKS[settings.track]) && !isVip())) settings.track = isVip() ? list[0] : (list.find(i => !trackVip(TRACKS[i])) ?? list[0]);
     // section headers: the series' calendar, then "Other tracks"
     const head = (id, html, order, show) => { let h = $(id); if (!h) { h = document.createElement('div'); h.id = id; h.className = 'calHead'; $('trackList').appendChild(h); } h.innerHTML = html; h.style.order = order; h.style.display = show ? '' : 'none'; };
     const ss = settings.mode === 'champ' && loadSeason();
@@ -3042,12 +3052,12 @@ function renderCustomList() {
   });
 }
 function selectTrack(i) {
-  if (TRACKS[i].vip && !isVip()) { $('vipMsg').textContent = 'The ' + TRACKS[i].name + ' is VIP only. Enter a VIP code here to unlock it.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
+  if (trackVip(TRACKS[i]) && !isVip()) { $('vipMsg').textContent = '🔒 ' + TRACKS[i].name + ' is a VIP track. Free players get 8 tracks; VIP unlocks all ' + TRACKS.length + '. Enter a VIP code here to unlock it.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
   if (buildingCustom()) { setCustomCal(customCal().concat(TRACKS[i].id)); withLoading(() => buildTrack(i)); return; }
   if (settings.mode === 'champ') return; settings.track = i; saveSettings(); refreshMenu(); withLoading(() => buildTrack(i)); }
 function cardStats(i) {
   const d = TRACKS[i], pv = previewPoints(d, 60), rec = parseFloat(store.get('apexgp2-best-' + serKey(d.id)));
-  return '<b>' + (pv.length / 1000).toFixed(2) + ' km</b> · ' + (d.oval ? 'Oval' : d.type === 'street' ? 'Street' : 'Circuit') + (isFinite(rec) ? ' · <b>' + fmt(rec) + '</b>' : '') + (d.vip ? ' · <span class="viptrk">' + (isVip() ? 'VIP' : '🔒 VIP only') + '</span>' : '') + (isVip() ? ['', ' · 🥉', ' · 🥈', ' · 🥇'][+(store.get('apexgp-medal-' + serKey(d.id)) || 0)] : '');
+  return '<b>' + (pv.length / 1000).toFixed(2) + ' km</b> · ' + (d.oval ? 'Oval' : d.type === 'street' ? 'Street' : 'Circuit') + (isFinite(rec) ? ' · <b>' + fmt(rec) + '</b>' : '') + (trackVip(d) ? ' · <span class="viptrk">' + (isVip() ? (d.vip ? 'VIP' : '') : '🔒 VIP only') + '</span>' : '') + (isVip() ? ['', ' · 🥉', ' · 🥈', ' · 🥇'][+(store.get('apexgp-medal-' + serKey(d.id)) || 0)] : '');
 }
 function initMenu() {
   { const inp = $('lbNameIn'); inp.value = lbName(); inp.addEventListener('change', () => { const v = inp.value.replace(/[^\w .\-]/g, '').trim().slice(0, 16); inp.value = v; store.set('apexgp-name', v); refreshLeaderboard(); }); }
@@ -3055,7 +3065,8 @@ function initMenu() {
     const b = e.target.closest('button'); if (!b) return;
     const k = seg.dataset.opt, v = b.dataset.v;
     if (k === 'mode' && v === 'derby' && !isVip()) { $('vipMsg').textContent = 'The London Bus Demolition Derby is VIP only. Enter a VIP code here to unlock it.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
-    if (k === 'series' && SERIES[v] && SERIES[v].vip && !isVip()) { $('vipMsg').textContent = SERIES[v].name + ' is VIP only. Enter a VIP code here to unlock it.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
+    if (k === 'mode' && v === 'champ' && !isVip()) { $('vipMsg').textContent = '🔒 Championships are VIP only: full seasons, custom calendars and points tables. Enter a VIP code here to unlock them.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
+    if (k === 'series' && SERIES[v] && seriesVip(v) && !isVip()) { $('vipMsg').textContent = '🔒 ' + SERIES[v].name + ' is VIP only. Free players race F1; VIP unlocks every series. Enter a VIP code here to unlock it.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
     settings[k] = (k === 'laps' || k === 'opp') ? parseInt(v, 10) : v; saveSettings();
     if (k === 'line') world.setRaceLine(v === 'on');
     const prev = settings.track; refreshMenu();
@@ -3274,7 +3285,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=fix28e');
+await loadCarModel('js/car.bin?v=tiers28f');
 initMenu();
 requestAnimationFrame(frame);
 

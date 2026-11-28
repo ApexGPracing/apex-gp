@@ -173,6 +173,7 @@ table.res tr.me td{background:rgba(255,204,0,.16);color:var(--acc);font-weight:7
 #onlineNow{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:3px 10px;border-radius:99px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);font-size:13px;color:#bbf7d0}
 #onlineNow i{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;animation:blink 2s infinite}
 #onlineNow.hidden{display:none}
+.seg button.locked{opacity:.55}.seg button.locked::after{content:' 🔒';font-size:.85em}
 #replayUi{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:12px;background:rgba(10,12,18,.78);border:1px solid #d4af37;max-width:calc(100vw - 32px)}
 #replayUi.hidden{display:none}#replayUi .rpRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#replayUi .btn{padding:6px 10px;font-size:14px}
 #rpSeek{flex:1;min-width:140px;accent-color:#d4af37}#rpTime,#rpCar{color:#f7e7a1;font-weight:700;font-size:14px;min-width:84px;text-align:center}
@@ -378,7 +379,7 @@ i.cls{font-style:normal;font-size:10px;font-weight:800;padding:0 4px;border-radi
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
-<script type="module" src="js/main.js?v=fix28e"></script>
+<script type="module" src="js/main.js?v=tiers28f"></script>
 <button id="sndBtn" type="button">🔊 Sound on</button>
 <div id="replayUi" class="hidden"><div class="rpRow"><button class="btn" id="rpBack" title="Back 10 s">⏪</button><button class="btn" id="rpPlay">⏸</button><button class="btn" id="rpSpeed">2x</button><span id="rpTime">0:00.000</span><input type="range" id="rpSeek" min="0" max="1" step="0.05" value="0"></div><div class="rpRow"><button class="btn" id="rpPrev">◀</button><span id="rpCar"></span><button class="btn" id="rpNext">▶</button><button class="btn" id="rpCam">🎥 TV</button><button class="btn" id="rpPhoto">📷 Photo</button><button class="btn" id="rpExit">✕ Results</button></div></div>
 <div id="photoBox" class="overlay hidden"><div class="card panel" style="max-width:min(92vw,900px)"><img id="photoImg" alt="Replay photo" style="width:100%;border-radius:8px"><div class="btns" style="flex-direction:row;margin-top:10px"><a class="btn primary" id="photoSave" style="flex:1;text-align:center;text-decoration:none">Save photo</a><button class="btn" id="photoClose" style="flex:1">Close</button></div><div style="color:var(--muted);font-size:13px;margin-top:6px">On iPad or iPhone you can also press and hold the picture to save it.</div></div></div>
