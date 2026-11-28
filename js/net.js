@@ -7,7 +7,7 @@
      channel instead, at a lower rate.
    For local testing, ?mplocal in the URL swaps Supabase for a BroadcastChannel between tabs of one browser. */
 
-import { TURN_USER, TURN_PASS } from './config.js?v=crew28d';
+import { TURN_USER, TURN_PASS } from './config.js?v=fix28e';
 let ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
 // Metered TURN relay: UDP and TCP on port 80, TCP on 443, and TLS on 443 (gets through most school firewalls)
 if (TURN_USER && TURN_PASS) ICE = ICE.concat([{ urls: 'stun:stun.relay.metered.ca:80' }, ...['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'].map(urls => ({ urls, username: TURN_USER, credential: TURN_PASS }))]);
@@ -93,6 +93,7 @@ export class Net {
     this.peers.clear();
     if (this.tr) { this.tr.close(); this.tr = null; }
     this.code = null; this.room = [];
+    if (this.missing) { for (const t of this.missing.values()) clearTimeout(t); this.missing.clear(); } this.presence = []; if (this.lastSeen) this.lastSeen.clear();
   }
   /* random 1v1 matchmaking: everyone searching waits in one shared channel; the queue (oldest first) is paired
      off two at a time, and each pair works out the same private room code from their ids. */
@@ -138,8 +139,24 @@ export class Net {
   get isHost() { return this.room.length > 0 && this.room[0].id === this.id; }
 
   onPeers(list) {
-    // host = whoever has been in the room longest
-    this.room = list.slice().sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
+    // The online service's "who is here" list blips: a player can vanish from it for a moment while still connected.
+    // So a player who drops off it is kept (and their link left open) for a 10 s grace period; only if they are still
+    // missing after that are they really gone.
+    const now = Date.now(), seen = new Set(list.map(p => p.id));
+    this.lastSeen = this.lastSeen || new Map(); this.missing = this.missing || new Map();
+    for (const p of list) { this.lastSeen.set(p.id, p); if (this.missing.has(p.id)) { clearTimeout(this.missing.get(p.id)); this.missing.delete(p.id); } }
+    for (const p of (this.room || [])) if (!seen.has(p.id) && p.id !== this.id && !this.missing.has(p.id)) {
+      const id = p.id;
+      this.missing.set(id, setTimeout(() => {
+        this.missing.delete(id); this.lastSeen.delete(id);
+        const pr = this.peers.get(id); if (pr) { try { pr.pc.close(); } catch (e) { /* closed */ } this.peers.delete(id); }
+        this.onPeers(this.presence || []); this.emit('peerLeft', id);
+      }, 10000));
+    }
+    this.presence = list;
+    // host = whoever has been in the room longest (players in their grace period still count)
+    const keep = list.concat([...this.missing.keys()].filter(id => !seen.has(id) && this.lastSeen.has(id)).map(id => this.lastSeen.get(id)));
+    this.room = keep.sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
     const ids = new Set(this.room.map(p => p.id));
     for (const [id, p] of this.peers) if (!ids.has(id)) { try { p.pc.close(); } catch (e) { /* closed */ } this.peers.delete(id); this.emit('peerLeft', id); }
     for (const p of this.room) if (p.id !== this.id && !this.peers.has(p.id) && this.id < p.id) this.connect(p.id, true);

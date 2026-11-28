@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { W, KERB, KERB_PROFILE, DS, bankH, elevAt, pitRoad, mergeWallAt } from './tracks.js?v=crew28d';
-import { AXLE_F, AXLE_R } from './car.js?v=crew28d';
-import { rng, makeNoise, canvasTex, normalTex, noiseFill, smooth, clamp } from './util.js?v=crew28d';
+import { W, KERB, KERB_PROFILE, DS, bankH, elevAt, pitRoad, mergeWallAt } from './tracks.js?v=fix28e';
+import { AXLE_F, AXLE_R } from './car.js?v=fix28e';
+import { rng, makeNoise, canvasTex, normalTex, noiseFill, smooth, clamp } from './util.js?v=fix28e';
 
 const TMP_GREY = new THREE.Color('#8b939c');
 const AD_WORDS = ['APEX GP', 'NOVA FUEL', 'KITE TYRES', 'ORBITAL', 'HELIX', 'SUMMIT', 'VOLTA', 'RAPIDE', 'ZENITH', 'TORQUE+'];
@@ -851,6 +851,9 @@ export class World {
       const roof = mkIM(new THREE.BoxGeometry(17, 0.5, 12.4).translate(0, 10.25, 0), white);
       segs.forEach((i, k) => {
         const lat = ps * (outer + 6.3), lat2 = ps * (outer + 9.3), hd = Math.atan2(T.tx[i], T.tz[i]) + Math.PI / 2;
+        // a block of the pit building that another stretch of the lap runs through is left out
+        let clash = false; for (const l of [outer + 0.5, outer + 6.3, outer + 12.3]) for (const a of [-6.5, 0, 6.5]) { const x = T.px[i] + T.nx[i] * ps * l + T.tx[i] * a, z = T.pz[i] + T.nz[i] * ps * l + T.tz[i] * a; if (onTrackAt(x, z, 1)) clash = true; }
+        if (clash) { d.position.set(0, -500, 0); d.scale.setScalar(0); d.updateMatrix(); upper.setMatrixAt(k, d.matrix); roof.setMatrixAt(k, d.matrix); lower.setMatrixAt(k, d.matrix); d.scale.setScalar(1); return; }
         d.position.set(T.px[i] + T.nx[i] * lat, bankH(T, i, lat), T.pz[i] + T.nz[i] * lat); d.rotation.set(0, hd, 0); d.updateMatrix();
         upper.setMatrixAt(k, d.matrix); roof.setMatrixAt(k, d.matrix);
         d.position.set(T.px[i] + T.nx[i] * lat2, bankH(T, i, lat2), T.pz[i] + T.nz[i] * lat2); d.updateMatrix(); lower.setMatrixAt(k, d.matrix);
@@ -1027,7 +1030,7 @@ export class World {
       {
         const ps = P.side, k0 = 34, k1 = Math.max(k0 + 10, P.len - 34), base = Math.abs(P.lat) + 16 + 6.4;
         if (!T.street || (ps > 0 ? T.limL[(P.entry + 80) % N] : T.limR[(P.entry + 80) % N]) > 10) {
-          const padW = new Map(), pw = i => { if (!padW.has(i)) { let w = 34; while (w > 0 && onTrackAt(T.px[i] + T.nx[i] * ps * (base + w), T.pz[i] + T.nz[i] * ps * (base + w), 1.5)) w -= 2; padW.set(i, w); } return padW.get(i); };   // stop short of any other stretch of track
+          const padW = new Map(), pw = i => { if (!padW.has(i)) { let w = 0; while (w < 34 && !onTrackAt(T.px[i] + T.nx[i] * ps * (base + w + 2), T.pz[i] + T.nz[i] * ps * (base + w + 2), 2)) w += 2; padW.set(i, w); } return padW.get(i); };   // clear ground outwards from the garages, stopping at any other stretch of track
           add(ribbon(T, (P.entry + k0) % N, k1 - k0, [() => [ps * (base - 1), 0.05, 0], i => [ps * (base + pw(i)), 0.05, 4]], 10), new THREE.MeshStandardMaterial({ map: tx.asphalt, color: '#8a8d94', roughness: 0.95 }));
           const units = []; for (let k = k0 + 4; k < k1 - 4; k += 9) for (const row of [0, 1]) { const i = (P.entry + k) % N; if (pw(i) >= 12 + row * 18) units.push([i, row, units.length]); }
           const box = new THREE.InstancedMesh(mergeGeometries([new THREE.BoxGeometry(5.5, 4.2, 15).translate(0, 2.1, 0), new THREE.BoxGeometry(5.9, 0.25, 15.4).translate(0, 4.3, 0)]), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, metalness: 0.2 }), units.length);

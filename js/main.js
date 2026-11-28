@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=crew28d';
-import { World } from './world.js?v=crew28d';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=crew28d';
-import { Sound } from './audio.js?v=crew28d';
-import { Particles, Skids, Fireworks } from './fx.js?v=crew28d';
-import { Weather } from './weather.js?v=crew28d';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=crew28d';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=crew28d';
-import { Net, newCode, loadTurn } from './net.js?v=crew28d';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=crew28d';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=crew28d';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=crew28d';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=fix28e';
+import { World } from './world.js?v=fix28e';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=fix28e';
+import { Sound } from './audio.js?v=fix28e';
+import { Particles, Skids, Fireworks } from './fx.js?v=fix28e';
+import { Weather } from './weather.js?v=fix28e';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=fix28e';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=fix28e';
+import { Net, newCode, loadTurn } from './net.js?v=fix28e';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=fix28e';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=fix28e';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=fix28e';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -948,12 +948,20 @@ function pitLat(c, k, Tr) {
   }
   return lat;
 }
+/* a point on the pit lane: the track line and its sideways direction are both interpolated between samples, so a lane
+   that runs well off to the side of the track (10-20 m) follows a smooth curve instead of stepping at every sample */
+function pitPoint(c, k, Tr) {
+  const P = Tr.pit, i0 = ((P.entry + Math.floor(k)) % Tr.N + Tr.N) % Tr.N, i1 = (i0 + 1) % Tr.N, f = k - Math.floor(k), lat = pitLat(c, k, Tr);
+  const nx = Tr.nx[i0] + (Tr.nx[i1] - Tr.nx[i0]) * f, nz = Tr.nz[i0] + (Tr.nz[i1] - Tr.nz[i0]) * f, nl = Math.hypot(nx, nz) || 1;
+  return { x: Tr.px[i0] + (Tr.px[i1] - Tr.px[i0]) * f + nx / nl * lat, z: Tr.pz[i0] + (Tr.pz[i1] - Tr.pz[i0]) * f + nz / nl * lat, i0, lat };
+}
 function pitPose(c, Tr) {
-  const P = Tr.pit, k = c.pit.k, i0 = (P.entry + Math.floor(k)) % Tr.N, i1 = (i0 + 1) % Tr.N, f = k - Math.floor(k);
-  const lat = pitLat(c, k, Tr), lat2 = pitLat(c, k + 1, Tr);
-  const px = Tr.px[i0] + (Tr.px[i1] - Tr.px[i0]) * f, pz = Tr.pz[i0] + (Tr.pz[i1] - Tr.pz[i0]) * f;
-  c.x = px + Tr.nx[i0] * lat; c.z = pz + Tr.nz[i0] * lat; c.idx = i0; c.lat = lat;
-  c.h = c.vh = Math.atan2(Tr.tx[i0], Tr.tz[i0]) - Math.atan2(lat2 - lat, DS) * 1;
+  const k = c.pit.k, a = pitPoint(c, k, Tr), b = pitPoint(c, k + 0.5, Tr), z0 = pitPoint(c, k - 0.5, Tr);
+  c.x = a.x; c.z = a.z; c.idx = a.i0; c.lat = a.lat;
+  const hNew = Math.atan2(b.x - z0.x, b.z - z0.z);
+  c.h = c.vh = (c.pitH === undefined || Math.abs(angDiff(hNew, c.pitH)) > 0.6) ? hNew : c.pitH + angDiff(hNew, c.pitH) * 0.35;   // steady heading
+  c.pitH = c.h; c.pitScale = Math.max(0.3, Math.hypot(b.x - z0.x, b.z - z0.z) / DS);   // lane length per track sample (longer round the outside of a bend)
+  c.surf = 0; c.steer *= 0.8; c.driftVis = 0;   // smooth pit road: no kerb rattle, no rally slide
 }
 function pitStep(c, dt, Tr) {
   const p = c.pit, P = Tr.pit, kb = boxK(c, Tr);
@@ -979,7 +987,7 @@ function pitStep(c, dt, Tr) {
   else if (p.stage === 'out' && !p.crewBack && p.crewReady) world.crewAnim(c.teamIdx, 1 + (p.k - kb) / 10);
   else if (p.stage === 'in' && p.crewReady) world.crewAnim(c.teamIdx, -1);
   c.v = c.v > target ? Math.max(target, c.v - 28 * dt) : Math.min(target, c.v + 9 * dt);
-  const dk = c.v * dt / DS; p.k += dk; c.prog += dk;
+  const dk = c.v * dt / (DS * (c.pitScale || 1)); p.k += dk; c.prog += dk;   // constant real speed along the lane
   if (p.k >= P.limOut) {
     // past the exit limiter line: hand control back to the driver on the pit-exit road
     if (!p.crewBack) world.crewPose(c.teamIdx, null);
@@ -1983,7 +1991,13 @@ async function mpEnter(code, fixed = false) {
 }
 net.on('room', () => renderRoom());
 net.on('peerLink', () => renderRoom());
-net.on('peerLeft', id => { const c = carByNet(id); if (c && game.mp && !c.netGone) { c.netGone = true; radio(c.name + ' has lost connection.', 'warn', 4); } renderRoom(); });
+net.on('peerLeft', id => {
+  const c = carByNet(id);
+  // only say so if their car data has really stopped (it may still be arriving through the relay), and once per race
+  const quiet = c && c.snaps && c.snaps.length ? performance.now() - c.snaps[c.snaps.length - 1].tr : 1e9;
+  if (c && game.mp && !c.netGone && quiet > 4000) { c.netGone = true; if (!c.lostSaid) { c.lostSaid = true; radio(c.name + ' has lost connection.', 'warn', 4); } }
+  renderRoom();
+});
 net.on('msg', m => {
   if (m.t === 'start' && m.cfg) startMp(m.cfg); else if (m.t === 'qlap') mpQualiLap(m);
   else if (m.t === 'chat' && game.mp) { const c = carByNet(m.from), q = QCHAT[m.k | 0]; if (c && q) radio('★ ' + c.name + ': ' + q, 'info', 4); }
@@ -2004,14 +2018,21 @@ function startMpQuali(cfg) {
   for (const c of game.cars) c.qDone = false;
   startSession('Q');
   radio('Online qualifying. Out lap, then two flying laps. Fastest starts on pole!', 'info', 7);
-  clearTimeout(game.mpQualiT);
+  clearTimeout(game.mpQualiT); game.mpQualiT = null;
   // the host closes qualifying once everyone is done, or after a time limit if someone is stuck or gone
   if (net.isHost) game.mpQualiT = setTimeout(() => mpQualiFinish(cfg), (game.lapEst * 4.5 + 60) * 1000);
 }
+// online qualifying keeps itself moving: the 'done' message is repeated, and whoever is host (also a new host, if the
+// old one left) checks if everyone is done and holds the safety time limit
+setInterval(() => {
+  if (!game.mp || !game.q || !game.q.mp || game.q.closed) return;
+  if (game.player && game.player.qDone) mpSendQuali();
+  if (net.isHost) { if (!game.mpQualiT) game.mpQualiT = setTimeout(() => mpQualiFinish(game.mp), (game.lapEst * 4.5 + 60) * 1000); mpQualiCheck(); }
+}, 2000);
 function mpSendQuali() {
   const p = game.player; if (!game.mp || !game.q || !p) return;
   net.broadcast('qlap', { race: game.mp.race, best: isFinite(p.sessBest) ? p.sessBest : null, done: p.timedLaps >= 2 ? 1 : 0 });
-  if (p.timedLaps >= 2) { p.qDone = true; mpQualiCheck(); }
+  if (p.timedLaps >= 2 && !p.qDone) { p.qDone = true; mpQualiCheck(); }
 }
 function mpQualiLap(m) {
   if (!game.mp || !game.q || !game.q.mp || m.race !== game.mp.race) return;
@@ -2039,7 +2060,7 @@ function mpQualiTable() {
 }
 function mpQualiFinish(cfg) {
   if (!game.q || !game.q.mp || game.q.closed || !net.isHost || !game.mp || game.mp.race !== cfg.race) return;
-  game.q.closed = true; clearTimeout(game.mpQualiT);
+  game.q.closed = true; clearTimeout(game.mpQualiT); game.mpQualiT = null;
   const grid = mpQualiOrder().map(c => c.netId);
   const race = Object.assign({}, cfg, { quali: false, grid, goAt: 5.6 + Math.random() * 1.4, race: Date.now() });
   setTimeout(() => { net.broadcast('start', { cfg: race }); startMp(race); }, 3000);   // a moment to see the final order
@@ -2062,6 +2083,7 @@ net.on('data', (id, d) => {
   // insert in sender-time order (packets can arrive out of order)
   let k = c.snaps.length; while (k > 0 && c.snaps[k - 1].t > d.t) k--;
   c.snaps.splice(k, 0, d); if (c.snaps.length > 60) c.snaps.shift();
+  if (d.q && game.q && game.q.mp && game.q.cur && d.q.r === game.mp.race) { if (d.q.b) game.q.cur.times[c.code] = d.q.b; if (d.q.d && !c.qDone) { c.qDone = true; if (!$('qres').classList.contains('hidden')) mpQualiTable(); } mpQualiCheck(); }
   if ((c.netGone || c.dnf) && !c.dsq && !c.wrecked) { c.netGone = false; c.dnf = false; c.retire = null; c.group.visible = true; }
 });
 function mpHostStart() {
@@ -2160,7 +2182,8 @@ setInterval(() => { if (game.mp && game.state === 'race') mpSend(); }, 1000 / 20
 function mpSend() {
   const p = game.player; if (!p) return;
   net.sendFast({ k: 's', n: ++mpSeq, t: Math.round(performance.now()), yr: +((p.r || 0)).toFixed(3), x: +p.x.toFixed(2), z: +p.z.toFixed(2), h: +p.h.toFixed(3), vh: +p.vh.toFixed(3), v: +p.v.toFixed(2), prog: +p.prog.toFixed(1), lat: +p.lat.toFixed(2),
-    st: +p.steer.toFixed(2), thr: p.inp.throttle, br: p.inp.brake, pit: !!p.pit, cmp: p.tyre && p.tyre.comp, hp: game.derby ? Math.round(p.hp ?? 100) : undefined });
+    st: +p.steer.toFixed(2), thr: p.inp.throttle, br: p.inp.brake, pit: !!p.pit, cmp: p.tyre && p.tyre.comp, hp: game.derby ? Math.round(p.hp ?? 100) : undefined,
+    q: game.q && game.q.mp ? { b: isFinite(p.sessBest) ? +p.sessBest.toFixed(3) : null, d: p.qDone ? 1 : 0, r: game.mp.race } : undefined });   // qualifying state rides along with every car update
 }
 
 /* ---------------- Talk to the race engineer (R, then 1-8) ---------------- */
@@ -2394,7 +2417,7 @@ function updateCarVisuals(dt) {
     c.group.position.set(c.x, 0, c.z); c.group.rotation.order = 'YXZ'; c.group.rotation.y = c.h;
     if (c.trailCol || c.trailRainbow) trailTick(c, dt);
     if (c.lodProxy) { const dC = Math.hypot(c.x - camera.position.x, c.z - camera.position.z); setCarLod(c, c.lodFar ? dC > 34 : dC > 42); }   // far cars: one merged mesh
-    if (c.spec && c.spec.slide && !c.isPlayer && !c.dnf) {
+    if (c.spec && c.spec.slide && !c.isPlayer && !c.dnf && !c.pit) {
       // AI rally cars slide too: the nose points into the corner, more the faster and tighter it is
       const Tr2 = game.T, j = (c.idx + 6) % Tr2.N, turn = angDiff(Math.atan2(Tr2.tx[j], Tr2.tz[j]), Math.atan2(Tr2.tx[c.idx], Tr2.tz[c.idx]));
       const want = Math.sign(turn) * Math.min(0.38, Math.abs(c.v) * Math.abs(Tr2.rk[c.idx]) * Math.abs(c.v) * 0.012);
@@ -3251,14 +3274,14 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=crew28d');
+await loadCarModel('js/car.bin?v=fix28e');
 initMenu();
 requestAnimationFrame(frame);
 
 // debugging hooks for automated checks
 window.__apex = {
   deployFlag, game, settings, update, updateCarVisuals, updateCamera, updateHUD, setCam, startWeekend, startRace, startSession, leaveGarage, nextQualiStep, endQualiSession, showStrategy,
-  recTick, startReplay, replayTick, replayPhoto,
+  recTick, startReplay, replayTick, replayPhoto, mpSendQuali,
   buildTrack, getTrack, world, weather, renderer, scene, camera, standings, positionOf, keys, estimateLap, aiPace,
   frameOnce: () => { renderWeather(0.016); world.update(0.016, focus.set(game.player ? game.player.x : 0, game.player ? game.player.group.position.y : 0, game.player ? game.player.z : 0), camera); mirrorTick = 1; renderMirrors(); renderer.render(scene, camera); },
 };

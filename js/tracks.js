@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, smooth } from './util.js?v=crew28d';
+import { clamp, smooth } from './util.js?v=fix28e';
 
 export const W = 7;        // road half-width (m)
 export const KERB = 1.4;   // kerb width (m)
@@ -573,7 +573,14 @@ function buildTrackData(def) {
     // bends away from the pit side are fine (the lane runs round the outside); bends towards it must be gentle
     const okC = (c, sd) => c * sd < 1 / 38 && Math.abs(c) < 1 / 30;
     const extent = sd => {
-      if (def.pitSpan) return [Math.round(def.pitSpan[0] / DS), Math.round(def.pitSpan[1] / DS)];   // the real pit lane (OpenStreetMap), metres before and after the line
+      if (def.pitSpan) {
+        // the real pit lane (OpenStreetMap), metres before and after the line - but only as far as the track stays
+        // gentle enough for a lane that runs ~30 m off to the side (round a tight corner towards the pits it would fold up)
+        const ok2 = c => c * sd < 1 / 55 && Math.abs(c) < 1 / 30;
+        let f = 0; while (f < Math.round(def.pitSpan[1] / DS) && ok2(curv[f % N])) f++;
+        let b = 0; while (b < Math.round(def.pitSpan[0] / DS) && ok2(curv[(N - b - 1) % N])) b++;
+        return [b, f];
+      }
       // if the line itself sits in a bend towards the pit side, the lane starts just after it
       let s0 = 0; while (s0 < 60 && !okC(curv[s0], sd)) s0++;
       // real pit lanes are roughly 350-480 m long
