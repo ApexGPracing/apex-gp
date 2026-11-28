@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=xp28h';
-import { World } from './world.js?v=xp28h';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=xp28h';
-import { Sound } from './audio.js?v=xp28h';
-import { Particles, Skids, Fireworks } from './fx.js?v=xp28h';
-import { Weather } from './weather.js?v=xp28h';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=xp28h';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=xp28h';
-import { Net, newCode, loadTurn } from './net.js?v=xp28h';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=xp28h';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=xp28h';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=xp28h';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room28i';
+import { World } from './world.js?v=room28i';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room28i';
+import { Sound } from './audio.js?v=room28i';
+import { Particles, Skids, Fireworks } from './fx.js?v=room28i';
+import { Weather } from './weather.js?v=room28i';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room28i';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room28i';
+import { Net, newCode, loadTurn } from './net.js?v=room28i';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room28i';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room28i';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room28i';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -225,7 +225,8 @@ function helmetDesign(car, k) {
 }
 /* VIP sky: sunset, dawn, fog or a thunderstorm (with rain and lightning) at any track */
 const SKIES = [['', 'Normal'], ['sunset', 'Sunset'], ['dawn', 'Dawn'], ['fog', 'Fog'], ['storm', 'Thunderstorm']];
-const mySky = () => { const D = typeof dailyOn === 'function' && dailyOn(); if (D) return D.sky; return isVip() ? (SKIES.some(v => v[0] === settings.vipSky) ? settings.vipSky : '') : ''; };
+const mySky = () => { if (game.mp) return game.mp.sky || '';   // online: the (VIP) host's choice for the whole room
+  const D = typeof dailyOn === 'function' && dailyOn(); if (D) return D.sky; return isVip() ? (SKIES.some(v => v[0] === settings.vipSky) ? settings.vipSky : '') : ''; };
 function skyTheme(th, k) {
   if (!k || th.night) return th;
   const o = {
@@ -1999,7 +2000,9 @@ function renderRoom() {
   $('mpPlayers').innerHTML = net.room.map((p, k) => '<div class="mpp"><i style="background:' + LIVERIES[p.livery || 0] + '"></i>' + (p.lvl ? '<span class="lvtag' + (p.vip ? ' vip' : '') + '">LV ' + (p.lvl | 0) + '</span> ' : '') + (p.vip ? '<span class="vipn">' : '') + String(p.name || 'Driver').replace(/[<>&]/g, '') + (p.vip ? '</span> <span class="tag vip">VIP</span>' : '') +
     (k === 0 ? ' <span class="tag">HOST</span>' : '') + (p.id === net.id ? ' <span class="tag you">YOU</span>' : ' <span class="tag ' + (links[p.id] ? 'ok' : '') + '">' + (links[p.id] ? 'DIRECT' : 'RELAY') + '</span>') + '</div>').join('');
   const db = $('mpDerby'); if (db) { db.classList.toggle('hidden', !net.isHost || mpRandom || !!game.ocPending); db.textContent = isVip() ? '🚌 Bus Demolition Derby ★: ' + (settings.mpDerby ? 'ON' : 'OFF') : '🔒 Bus Demolition Derby ★ (VIP hosts only)'; db.classList.toggle('primary', !!(settings.mpDerby && isVip())); }
-  $('mpHostInfo').textContent = host && host.id !== net.id && host.derby ? 'Host has picked the London Bus Demolition Derby ★ (everyone in a bus, last one running wins)' : host && host.id !== net.id && host.track !== undefined ? 'Host has picked ' + (SERIES[host.series] || SER).name + ' · ' + TRACKS[host.track].name + ' · ' + host.laps + ' laps' + (host.quali ? ' · with qualifying' : '') : (net.isHost ? 'You are the host: pick the track, laps and qualifying, then press Start.' : '');
+  const extra = host && host.id !== net.id && host.vip ? (host.car ? ' · everyone in the ' + (VIP_CARS.find(v => v[0] === host.car) || ['', host.car])[1] + ' ★' : '') + (host.sky ? ' · ' + (SKIES.find(v => v[0] === host.sky) || ['', host.sky])[1] + ' ★' : '') : '';
+  for (const [id, list, key, lab] of [['mpCar', VIP_CARS, 'mpCar', 'Room car'], ['mpSky', SKIES, 'mpSky', 'Room sky']]) { const b = $(id); if (!b) continue; b.classList.toggle('hidden', !net.isHost || mpRandom || !!game.ocPending || !isVip()); b.textContent = lab + ' ★: ' + ((list.find(v => v[0] === (settings[key] || '')) || list[0])[1].replace(/^Off$/, 'Normal')); }
+  $('mpHostInfo').textContent = host && host.id !== net.id && host.derby ? 'Host has picked the London Bus Demolition Derby ★ (everyone in a bus, last one running wins)' : host && host.id !== net.id && host.track !== undefined ? 'Host has picked ' + (SERIES[host.series] || SER).name + ' · ' + TRACKS[host.track].name + ' · ' + host.laps + ' laps' + (host.quali ? ' · with qualifying' : '') + extra : (net.isHost ? 'You are the host: pick the track, laps and qualifying, then press Start.' : '');
   refreshStartBtn(); mpRandomCheck();
 }
 function refreshStartBtn() {
@@ -2014,8 +2017,8 @@ function refreshStartBtn() {
 }
 function mpShareInfo() {
   if (!net.code) return;
-  const info = JSON.stringify([SER.id, settings.track, settings.laps, myLivery(), mpName(), myExtras(), settings.quali, myNum(), myHelmet(), !!settings.mpDerby, levelOf(myXp())]);
-  if (info !== mpLastInfo) { mpLastInfo = info; net.setInfo({ derby: settings.mpDerby && isVip() ? 1 : 0, series: SER.id, track: settings.track, laps: settings.laps, quali: settings.quali === 'on' ? 1 : 0, livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), name: mpName(), lvl: levelOf(myXp()) }); }
+  const info = JSON.stringify([SER.id, settings.track, settings.laps, myLivery(), mpName(), myExtras(), settings.quali, myNum(), myHelmet(), !!settings.mpDerby, levelOf(myXp()), settings.mpCar || '', settings.mpSky || '']);
+  if (info !== mpLastInfo) { mpLastInfo = info; net.setInfo({ car: isVip() ? settings.mpCar || '' : '', sky: isVip() ? settings.mpSky || '' : '', derby: settings.mpDerby && isVip() ? 1 : 0, series: SER.id, track: settings.track, laps: settings.laps, quali: settings.quali === 'on' ? 1 : 0, livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), name: mpName(), lvl: levelOf(myXp()) }); }
 }
 async function mpEnter(code, fixed = false) {
   await loadTurn(METERED_APP, METERED_KEY);
@@ -2140,13 +2143,14 @@ function mpHostStart() {
   const players = (mpRandom ? net.room.slice(0, 2) : net.room).map(p => ({ id: p.id, name: String(p.name || 'Driver').slice(0, 16), livery: p.livery || 0, vx: p.vx || null, vip: !!p.vip, num: p.num || 0, hel: p.hel ?? -1, ocPid: p.ocPid || null }));
   const grid = players.map(p => p.id).sort(() => Math.random() - 0.5);
   const derby = !!settings.mpDerby && isVip() && !mpRandom && !game.ocPending, derbyT = TRACKS.findIndex(t => t.id === 'derbyarena');
-  const cfg = { host: net.id, series: derby ? 'bus' : SER.id, track: derby ? derbyT : settings.track, laps: derby ? 999 : settings.laps, derby, players, grid, goAt: 5.6 + Math.random() * 1.4, race: Date.now(), quali: settings.quali === 'on' && !derby, oc: game.ocPending ? { id: game.ocPending.id, round: game.ocPending.round } : null };
+  const roomCar = !derby && isVip() && VIP_CARS.some(v => v[0] && v[0] === settings.mpCar) ? settings.mpCar : '', roomSky = isVip() && SKIES.some(v => v[0] && v[0] === settings.mpSky) ? settings.mpSky : '';
+  const cfg = { host: net.id, car: roomCar, sky: roomSky, series: derby ? 'bus' : SER.id, track: derby ? derbyT : settings.track, laps: derby ? 999 : settings.laps, derby, players, grid, goAt: 5.6 + Math.random() * 1.4, race: Date.now(), quali: settings.quali === 'on' && !derby, oc: game.ocPending ? { id: game.ocPending.id, round: game.ocPending.round } : null };
   net.broadcast('start', { cfg }); startMp(cfg);
   setTimeout(() => net.broadcast('start', { cfg }), 1200); setTimeout(() => net.broadcast('start', { cfg }), 3500);
 }
 function startMp(cfg) {
   if (!cfg.players.some(p => p.id === net.id)) return;
-  if (cfg.derby) {   // the bus derby is VIP only: online it needs a VIP host
+  if (cfg.derby || cfg.car || cfg.sky) {   // VIP modes (derby, room car, room sky) need a VIP host; anyone can then race them
     const hostId = cfg.host || (net.room[0] && net.room[0].id), hp = cfg.players.find(p => p.id === hostId) || (net.room[0] || {});
     if (hostId === net.id ? !isVip() : !hp.vip) { mpStatus('The bus derby needs a VIP host.'); return; }
   }
@@ -2155,14 +2159,14 @@ function startMp(cfg) {
   settings.track = cfg.track;
   withLoading(() => {
     hideAllOverlays(); game.paused = false;
-    const Tr = game.T = buildTrack(cfg.track);
-    game.mp = cfg; game.laps = cfg.laps; game.skill = 50; game.season = null; game.q = null; $('qchat').classList.toggle('hidden', !isVip());
+    game.mp = cfg;   // set first: the track is built with the room's sky
+    const Tr = game.T = buildTrack(cfg.track); game.laps = cfg.laps; game.skill = 50; game.season = null; game.q = null; $('qchat').classList.toggle('hidden', !isVip());
     TEAM_MAP = shuffleTeams();
     clearCars();
     cfg.players.forEach((pl, k) => {
       const mine0 = pl.id === net.id, pp = paintOk(mine0 ? myPaint() : pl.vx && pl.vx.paint);
       const lv = LIVERIES[pl.livery] ? pl.livery : 0, colr = pp ? pp.c1 : LIVERIES[lv], acc = pp ? pp.c2 : accentFor(lv), mine = mine0;
-      const mcls = SER.multiClass ? 'hyper' : SER.cls;
+      const mcls = cfg.car && CLASSES[cfg.car] ? cfg.car : SER.multiClass ? 'hyper' : SER.cls;   // a VIP host can put the whole room in any car
       const c = Object.assign(makeCar({ color: colr, accent: acc, helmet: '#ffffff', number: pl.num || k + 1, compound: 'medium', model: CLASSES[mcls].model, livery: VIP_LIV[lv] && VIP_LIV[lv].pat && !pp ? { p: VIP_LIV[lv].pat, c2: VIP_LIV[lv].c2, c3: VIP_LIV[lv].c3 } : { p: PATS[(pl.livery * 5) % PATS.length], c2: acc, c3: '#ffffff' } }), { cls: mcls, spec: CLASSES[mcls] },
         { name: pl.name, code: mpCode3(pl.name), team: mine ? 'Your Team' : 'Online', color: colr, isPlayer: mine, remote: !mine, netId: pl.id, pace: 1,
           teamIdx: mine ? TEAMS.length : k % TEAMS.length, per: personaOf(''), snaps: [], lastSeq: undefined, ocPid: pl.ocPid || null });
@@ -2177,7 +2181,7 @@ function startMp(cfg) {
     $('menu').classList.add('hidden'); $('results').classList.add('hidden'); $('pause').classList.add('hidden'); $('hud').classList.remove('hidden');
     buildMinimap(Tr); audio.init();
     game.grid = cfg.grid.map(carByNet).filter(Boolean);
-    game.session = 'race-prep'; weather.setup(Tr, 'dry', game.lapEst * game.laps, 99);
+    game.session = 'race-prep'; weather.setup(Tr, cfg.sky === 'storm' ? 'wet' : 'dry', game.lapEst * game.laps, 99); game.wxMode = cfg.sky === 'storm' ? 'wet' : 'dry';
     game.stratOpts = [{ name: 'Mediums', stints: [['medium', 0]] }]; game.stratPick = 0;
     if (cfg.quali) { startMpQuali(cfg); return; }
     startRace(); game.goAt = cfg.goAt;
@@ -3204,6 +3208,8 @@ function initMenu() {
   $('mpJoin').onclick = () => { takeName(); const c = $('mpCode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length === 4) { mpRandom = false; mpEnter(c); } else mpStatus('Room codes are 4 letters or numbers.'); };
   $('ocOpen').onclick = ocOpen; $('ocClose').onclick = ocClose; setInterval(ocAutoStart, 1000);
   $('lcSend').onclick = lobbySend; $('lcIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') lobbySend(); });
+  const roomCycle = (key, list) => () => { if (!isVip()) { mpStatus('Room cars and skies are VIP: only a VIP host can pick them, then everyone in the room races them.'); return; } const k = (list.findIndex(v => v[0] === (settings[key] || '')) + 1) % list.length; settings[key] = list[k][0]; saveSettings(); mpLastInfo = ''; mpShareInfo(); renderRoom(); };
+  $('mpCar').onclick = roomCycle('mpCar', VIP_CARS); $('mpSky').onclick = roomCycle('mpSky', SKIES);
   $('mpDerby').onclick = () => { if (!isVip()) { settings.mpDerby = false; mpStatus('The bus derby is VIP only: only a VIP can host one. Enter a VIP code to unlock it.'); return; } settings.mpDerby = !settings.mpDerby; saveSettings(); mpShareInfo(); renderRoom(); };
   $('mpLeave').onclick = async () => { game.ocPending = null; mpRandom = false; clearTimeout(mpAutoT); mpAutoT = null; await net.leave(); renderRoom(); refreshStartBtn(); mpStatus(''); };
   $('newSeason').onclick = () => { store.del(seasonKey()); refreshMenu(); withLoading(() => buildTrack(settings.track)); };
@@ -3333,7 +3339,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=xp28h');
+await loadCarModel('js/car.bin?v=room28i');
 initMenu();
 requestAnimationFrame(frame);
 

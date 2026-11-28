@@ -7,7 +7,7 @@
      channel instead, at a lower rate.
    For local testing, ?mplocal in the URL swaps Supabase for a BroadcastChannel between tabs of one browser. */
 
-import { TURN_USER, TURN_PASS } from './config.js?v=xp28h';
+import { TURN_USER, TURN_PASS } from './config.js?v=room28i';
 let ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
 // Metered TURN relay: UDP and TCP on port 80, TCP on 443, and TLS on 443 (gets through most school firewalls)
 if (TURN_USER && TURN_PASS) ICE = ICE.concat([{ urls: 'stun:stun.relay.metered.ca:80' }, ...['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'].map(urls => ({ urls, username: TURN_USER, credential: TURN_PASS }))]);
@@ -38,16 +38,17 @@ async function supabaseTransport(url, key, code, me, onMsg, onPeers) {
     for (const k in st) { const p = st[k][0]; if (p) list.push(p); }
     onPeers(list);
   });
+  let cur = me;   // the latest info, re-announced whenever the channel reconnects (phone sleep, WiFi blip)
   await new Promise((res, rej) => {
     const to = setTimeout(() => rej(new Error('timeout')), 12000);
     ch.subscribe(async status => {
-      if (status === 'SUBSCRIBED') { clearTimeout(to); await ch.track(me); res(); }
+      if (status === 'SUBSCRIBED') { clearTimeout(to); try { await ch.track(cur); } catch (e) { /* retried on the next reconnect */ } res(); }
       else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { clearTimeout(to); rej(new Error(status)); }
     });
   });
   return {
     send: payload => ch.send({ type: 'broadcast', event: 'm', payload }),
-    update: info => ch.track(info),
+    update: info => { cur = info; return ch.track(info); },
     close: () => { try { ch.untrack(); supaClient.removeChannel(ch); } catch (e) { /* already gone */ } },
   };
 }
@@ -168,7 +169,11 @@ export class Net {
     const pc = new RTCPeerConnection({ iceServers: ICE }), peer = { pc, dc: null, open: false };
     this.peers.set(id, peer);
     pc.onicecandidate = e => { if (e.candidate) this.signal(id, { ice: e.candidate.toJSON() }); };
-    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') { peer.open = false; this.emit('peerLink', id, false); this.retry(id); } };
+    pc.onconnectionstatechange = () => {
+      const st = pc.connectionState;
+      if (st === 'failed') { peer.open = false; this.emit('peerLink', id, false); this.retry(id); }
+      else if (st === 'disconnected') { clearTimeout(peer.dcT); peer.dcT = setTimeout(() => { if (pc.connectionState !== 'connected') { peer.open = false; this.emit('peerLink', id, false); this.retry(id); } }, 4000); }   // a stalled link: rebuild it if it does not come back by itself
+    };
     peer.timer = setTimeout(() => { if (!peer.open) this.retry(id); }, 9000);
     pc.ondatachannel = e => this.wireDC(id, peer, e.channel);
     return peer;
@@ -176,12 +181,13 @@ export class Net {
   wireDC(id, peer, dc) {
     peer.dc = dc;
     dc.onopen = () => { peer.open = true; clearTimeout(peer.timer); this.emit('peerLink', id, true); };
-    dc.onclose = () => { peer.open = false; };
+    dc.onclose = () => { peer.open = false; if (this.peers.get(id) === peer) setTimeout(() => this.retry(id), 1500); };
     dc.onmessage = e => { try { this.lastRx.set(id, performance.now()); this.emit('data', id, JSON.parse(e.data)); } catch (err) { /* bad packet */ } };
   }
   retry(id) {
     const old = this.peers.get(id); if (!old || old.open) return;
-    const n = (old.tries || 0) + 1; if (n > 4 || !this.room.some(p => p.id === id)) return;
+    const n = (old.tries || 0) + 1; if (n > 12 || !this.room.some(p => p.id === id)) return;   // keep trying (the relay carries the data meanwhile)
+    if (old.retryAt && Date.now() < old.retryAt) return; old.retryAt = Date.now() + Math.min(8000, 1000 * n);
     clearTimeout(old.timer); try { old.pc.close(); } catch (e) { /* closed */ }
     this.peers.delete(id);
     // the side with the lower id makes the offer; the other side asks it to
@@ -231,7 +237,7 @@ export class Net {
       if (peer && peer.open && peer.dc.readyState === 'open') { try { peer.dc.send(s); } catch (e) { needRelay = true; } if (!fresh) needRelay = true; }
       else needRelay = true;
     }
-    if (needRelay && this.tr && now - (this.lastRelay.get('all') || 0) > 110) { this.lastRelay.set('all', now); this.tr.send({ t: 'relay', from: this.id, data }); }
+    if (needRelay && this.tr && now - (this.lastRelay.get('all') || 0) > 66 /* ~15 a second when there is no direct link */) { this.lastRelay.set('all', now); this.tr.send({ t: 'relay', from: this.id, data }); }
   }
   // reliable, rare messages (race start, results) always go over the signalling channel
   broadcast(type, payload) { if (this.tr) this.tr.send({ t: type, from: this.id, ...payload }); }
