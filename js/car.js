@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { canvasTex } from './util.js?v=tiers28f';
+import { canvasTex } from './util.js?v=liv28g';
 
 /* A generic open-wheeler built to the shape of the 2025 technical rules:
    ground-effect floor, undercut sidepods with downwash ramps, 4-element front wing,
@@ -158,7 +158,7 @@ function numberTex(num, color, stroke) {
 
 /* ---- liveries: paint patterns drawn by the body shader from the car's own coordinates (x across, y up,
    z forward), so they wrap every body shape without texture maps. c1 = base, c2 = second colour, c3 = pinstripes */
-export const LIVERY_PATTERNS = ['stripes', 'twotone', 'sash', 'nose', 'arrow', 'fade', 'gulf', 'halves'];
+export const LIVERY_PATTERNS = ['stripes', 'twotone', 'sash', 'nose', 'arrow', 'fade', 'gulf', 'halves', 'camo', 'flames', 'checker', 'holo', 'tiger', 'bolt'];   // the last six are VIP-only
 function applyLivery(mat, pattern, c2, c3) {
   const k = LIVERY_PATTERNS.indexOf(pattern); if (k < 0) return;
   mat.userData.liv = { uC2: { value: new THREE.Color(c2) }, uC3: { value: new THREE.Color(c3) } };
@@ -184,8 +184,27 @@ vec3 livery(vec3 p, vec3 c1) {
     c = mix(uC2, c1, smoothstep(-1.4, 1.2, p.z)); if (abs(p.z - 0.4 + ax * 0.9) < e) c = uC3;
   #elif ${k} == 6
     if (ax < 0.24) c = uC2; if (abs(ax - 0.24) < e * 1.2) c = uC3;
-  #else
+  #elif ${k} == 7
     if (p.y + p.z * 0.12 < 0.58) c = uC2; if (abs(p.y + p.z * 0.12 - 0.58) < e) c = uC3;
+  #elif ${k} == 8
+    float n = sin(p.x * 7.3 + p.z * 0.9) + sin(p.z * 3.1 + p.y * 5.2) + sin(p.z * 1.7 - p.x * 4.3 + p.y * 2.0);
+    if (n > 0.9) c = uC2; else if (n < -0.9) c = uC3;
+  #elif ${k} == 9
+    float fl = p.z + 0.28 * sin(p.y * 17.0 + p.z * 2.5) + 0.16 * sin(ax * 23.0 + p.y * 7.0);
+    if (fl > 1.25) c = uC2; else if (fl > 0.8) c = uC3;
+  #elif ${k} == 10
+    float cx = step(0.5, fract(p.z * 2.2)), cy = step(0.5, fract((ax + p.y) * 2.2));
+    if (cx == cy) c = uC2; if (abs(fract(p.z * 2.2) - 0.5) < 0.02) c = uC3;
+  #elif ${k} == 11
+    vec3 hsv = vec3(fract(p.z * 0.35 + p.y * 0.9 + ax * 0.7), 0.55, 1.0);
+    vec3 rgb = clamp(abs(mod(hsv.x * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+    c = mix(c1, rgb, 0.75);
+  #elif ${k} == 12
+    float tg = sin(p.z * 9.0 + sin(p.y * 6.0) * 1.3 + ax * 3.0);
+    if (tg > 0.72) c = uC2; else if (tg > 0.62) c = uC3;
+  #else
+    float zz = abs(fract(p.z * 1.6) - 0.5) * 0.55;
+    if (ax > 0.18 && abs(p.y - 0.52 - zz) < 0.04) c = uC2; else if (ax > 0.18 && abs(p.y - 0.52 - zz) < 0.065) c = uC3;
   #endif
   return c;
 }`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = livery(vLivPos, diffuseColor.rgb);');

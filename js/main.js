@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=tiers28f';
-import { World } from './world.js?v=tiers28f';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=tiers28f';
-import { Sound } from './audio.js?v=tiers28f';
-import { Particles, Skids, Fireworks } from './fx.js?v=tiers28f';
-import { Weather } from './weather.js?v=tiers28f';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=tiers28f';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=tiers28f';
-import { Net, newCode, loadTurn } from './net.js?v=tiers28f';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=tiers28f';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=tiers28f';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=tiers28f';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=liv28g';
+import { World } from './world.js?v=liv28g';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=liv28g';
+import { Sound } from './audio.js?v=liv28g';
+import { Particles, Skids, Fireworks } from './fx.js?v=liv28g';
+import { Weather } from './weather.js?v=liv28g';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=liv28g';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=liv28g';
+import { Net, newCode, loadTurn } from './net.js?v=liv28g';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=liv28g';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=liv28g';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=liv28g';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -96,10 +96,16 @@ function classFor(teamIdx, isMine) {
   if (SER.multiClass) { if (isMine) return settings.lmClass === 'gt3' ? 'gt3' : 'hyper'; return (TEAMS[teamIdx] && TEAMS[teamIdx].cls) || SER.cls; }
   return SER.cls;
 }
-const LIVERIES = ['#ffcc00', '#f8fafc', '#ef4444', '#3b82f6', '#10b981', '#a855f7', '#111827', '#d4af37', '#c9ced6', '#39ff14', '#202226', '#e8a598', '#b3121f', '#9fd8ff', '#16171a'];
+const LIVERIES = ['#ffcc00', '#f8fafc', '#ef4444', '#3b82f6', '#10b981', '#a855f7', '#111827', '#d4af37', '#c9ced6', '#39ff14', '#202226', '#e8a598', '#b3121f', '#9fd8ff', '#16171a', '#4b5320', '#111111', '#f4f4f4', '#c9ced6', '#ff8c00', '#1b1f3a', '#e8edf2', '#2a0000', '#111111', '#111111'];
 /* VIP liveries (unlocked with a code): special paint finishes */
 const VIP_FROM = 7, VIP_LIV = { 7: { name: 'Gold', metal: 0.95, rough: 0.18 }, 8: { name: 'Chrome', metal: 1, rough: 0.06 }, 9: { name: 'Neon', metal: 0.2, rough: 0.3, glow: '#39ff14' }, 10: { name: 'Carbon & Gold', metal: 0.35, rough: 0.3, c2: '#d4af37' },
-  11: { name: 'Rose Gold', metal: 0.95, rough: 0.15 }, 12: { name: 'Red Chrome', metal: 1, rough: 0.07 }, 13: { name: 'Ice Chrome', metal: 1, rough: 0.06 }, 14: { name: 'Matte Black', metal: 0.1, rough: 0.85, c2: '#ff2d2d' } };
+  11: { name: 'Rose Gold', metal: 0.95, rough: 0.15 }, 12: { name: 'Red Chrome', metal: 1, rough: 0.07 }, 13: { name: 'Ice Chrome', metal: 1, rough: 0.06 }, 14: { name: 'Matte Black', metal: 0.1, rough: 0.85, c2: '#ff2d2d' },
+  // VIP liveries pack: special patterns (pat), second colour (c2) and pinstripe/third colour (c3)
+  15: { name: 'Camo', metal: 0.05, rough: 0.8, pat: 'camo', c2: '#2f3a1f', c3: '#8a8f5a' }, 16: { name: 'Flames', metal: 0.3, rough: 0.25, pat: 'flames', c2: '#ffd400', c3: '#ff5a00' },
+  17: { name: 'Checkered', metal: 0.2, rough: 0.3, pat: 'checker', c2: '#111111', c3: '#e10600' }, 18: { name: 'Holographic', metal: 0.9, rough: 0.12, pat: 'holo', c2: '#ffffff', c3: '#ffffff' },
+  19: { name: 'Tiger', metal: 0.2, rough: 0.35, pat: 'tiger', c2: '#111111', c3: '#5a2a00' }, 20: { name: 'Lightning', metal: 0.4, rough: 0.25, pat: 'bolt', c2: '#00e5ff', c3: '#ffffff', glow: '#003a44' },
+  21: { name: 'Arctic Camo', metal: 0.05, rough: 0.8, pat: 'camo', c2: '#9aa8b6', c3: '#5f6d7a' }, 22: { name: 'Hellfire', metal: 0.3, rough: 0.25, pat: 'flames', c2: '#ff2d2d', c3: '#ff9a00' },
+  23: { name: 'Gold Checker', metal: 0.75, rough: 0.2, pat: 'checker', c2: '#d4af37', c3: '#d4af37' }, 24: { name: 'Toxic', metal: 0.2, rough: 0.3, pat: 'tiger', c2: '#39ff14', c3: '#1f8a0a' } };
 /* VIP extras: gold rims, coloured underglow (both seen by other players online) and podium fireworks */
 const GLOWS = [null, '#22d3ee', '#ff2bd6', '#39ff14', '#ffcc00', '#ff3b30'], GLOW_NAMES = ['Off', 'Blue', 'Pink', 'Green', 'Gold', 'Red'];
 /* VIP garage: any main and accent colour, and a paint finish (shared with other players online) */
@@ -420,7 +426,7 @@ function makeField(lineup, skill) {
   clearCars();
   const lv = myLivery(), mp0 = myPaint(), colr = mp0 ? mp0.c1 : LIVERIES[lv], acc = mp0 ? mp0.c2 : accentFor(lv);
   const basePcls = classFor(TEAMS.length, true), pcls = vipCarCls() || basePcls;
-  const myLiv = { p: PATS[(lv * 5) % PATS.length], c2: acc, c3: acc === '#111827' ? '#ffcc00' : '#ffffff' };
+  const V0 = VIP_LIV[lv], myLiv = V0 && V0.pat && !mp0 ? { p: V0.pat, c2: V0.c2, c3: V0.c3 } : { p: PATS[(lv * 5) % PATS.length], c2: acc, c3: acc === '#111827' ? '#ffcc00' : '#ffffff' };
   const p = Object.assign(makeCar({ color: colr, accent: acc, helmet: '#ffffff', number: myNum(), compound: 'medium', model: CLASSES[pcls].model, livery: myLiv }), { name: 'You', code: 'YOU', team: 'Your Team', color: colr, isPlayer: true, pace: 1, teamIdx: TEAMS.length, cls: pcls, spec: CLASSES[pcls] });
   if (mp0) applyPaint(p, mp0); else vipFinish(p, lv);
   world.setTeamCrew(TEAMS.length, isVip() ? '#d4af37' : '#ffcc00');   // VIP: a gold pit crew
@@ -2122,7 +2128,7 @@ function startMp(cfg) {
       const mine0 = pl.id === net.id, pp = paintOk(mine0 ? myPaint() : pl.vx && pl.vx.paint);
       const lv = LIVERIES[pl.livery] ? pl.livery : 0, colr = pp ? pp.c1 : LIVERIES[lv], acc = pp ? pp.c2 : accentFor(lv), mine = mine0;
       const mcls = SER.multiClass ? 'hyper' : SER.cls;
-      const c = Object.assign(makeCar({ color: colr, accent: acc, helmet: '#ffffff', number: pl.num || k + 1, compound: 'medium', model: CLASSES[mcls].model, livery: { p: PATS[(pl.livery * 5) % PATS.length], c2: acc, c3: '#ffffff' } }), { cls: mcls, spec: CLASSES[mcls] },
+      const c = Object.assign(makeCar({ color: colr, accent: acc, helmet: '#ffffff', number: pl.num || k + 1, compound: 'medium', model: CLASSES[mcls].model, livery: VIP_LIV[lv] && VIP_LIV[lv].pat && !pp ? { p: VIP_LIV[lv].pat, c2: VIP_LIV[lv].c2, c3: VIP_LIV[lv].c3 } : { p: PATS[(pl.livery * 5) % PATS.length], c2: acc, c3: '#ffffff' } }), { cls: mcls, spec: CLASSES[mcls] },
         { name: pl.name, code: mpCode3(pl.name), team: mine ? 'Your Team' : 'Online', color: colr, isPlayer: mine, remote: !mine, netId: pl.id, pace: 1,
           teamIdx: mine ? TEAMS.length : k % TEAMS.length, per: personaOf(''), snaps: [], lastSeq: undefined, ocPid: pl.ocPid || null });
       if (pp) applyPaint(c, pp); else vipFinish(c, lv); vipExtras(c, mine ? myExtras() : pl.vx); helmetDesign(c, mine ? myHelmet() : (pl.hel ?? -1)); c.vip = mine ? isVip() : !!pl.vip;
@@ -3076,7 +3082,7 @@ function initMenu() {
   $('aiSlider').addEventListener('input', e => { settings.ai = parseInt(e.target.value, 10); saveSettings(); $('aiVal').textContent = settings.ai; $('aiDesc').textContent = aiLabel(settings.ai); });
   $('acceptBtn').onclick = () => { $('splash').classList.add('hidden'); audio.init(); audio.set(0, 0, false); };
   LIVERIES.forEach((c, k) => {
-    const b = document.createElement('button'), v = VIP_LIV[k]; b.style.background = v && v.metal > 0.9 ? 'linear-gradient(135deg,' + c + ',#ffffff 45%,' + c + ')' : c; b.title = v ? v.name + ' (VIP)' : 'Livery ' + (k + 1);
+    const b = document.createElement('button'), v = VIP_LIV[k]; b.style.background = v && v.pat === 'holo' ? 'linear-gradient(135deg,#ff5f9e,#ffd36e,#6effa8,#6ec8ff,#c86eff)' : v && v.pat ? 'linear-gradient(135deg,' + c + ' 0 40%,' + v.c2 + ' 40% 70%,' + v.c3 + ' 70%)' : v && v.metal > 0.9 ? 'linear-gradient(135deg,' + c + ',#ffffff 45%,' + c + ')' : c; b.title = v ? v.name + ' (VIP)' : 'Livery ' + (k + 1);
     if (v) b.className = 'vipsw';
     b.onclick = () => { if (v && !isVip()) { $('vipMsg').textContent = 'This is a VIP livery. Enter a VIP code below to unlock it.'; $('vipCode').focus(); return; } settings.livery = k; saveSettings(); refreshMenu(); };
     $('swatches').appendChild(b);
@@ -3285,7 +3291,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=tiers28f');
+await loadCarModel('js/car.bin?v=liv28g');
 initMenu();
 requestAnimationFrame(frame);
 

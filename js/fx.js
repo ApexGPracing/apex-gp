@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { canvasTex } from './util.js?v=tiers28f';
+import { canvasTex } from './util.js?v=liv28g';
 
 const VERT = `
 attribute float size; attribute float alpha; attribute vec3 tint;
