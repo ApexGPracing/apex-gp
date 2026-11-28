@@ -173,6 +173,12 @@ table.res tr.me td{background:rgba(255,204,0,.16);color:var(--acc);font-weight:7
 #onlineNow{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:3px 10px;border-radius:99px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);font-size:13px;color:#bbf7d0}
 #onlineNow i{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;animation:blink 2s infinite}
 #onlineNow.hidden{display:none}
+#lobbyChat{margin:8px 0;padding:6px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.2)}#lcList{max-height:120px;overflow-y:auto;font-size:13px;line-height:1.45;margin-bottom:6px}#lcList:empty::before{content:'Room chat: VIPs can type here, everyone can read.';color:var(--muted)}
+#lcList .vipn{font-weight:800}#lcIn{flex:1;min-width:0;padding:6px 8px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;color:var(--text)}#lcIn:disabled{opacity:.6}
+#lvlBadge{display:inline-flex;align-items:center;gap:8px;margin:8px 8px 0 0;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:13px;color:#d9dee7}
+#lvlBadge b{font-size:14px}#lvlBadge small{color:var(--muted)}#lvlBadge .lvbar{width:70px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}#lvlBadge .lvbar i{display:block;height:100%;background:#9aa3b2}
+#lvlBadge.vip{border-color:#d4af37;background:rgba(212,175,55,.12);color:#f7e7a1}#lvlBadge.vip .lvbar i{background:linear-gradient(90deg,#b8902a,#f7e7a1)}#lvlBadge.vip small{color:#e8d38c}
+.lvtag{font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.12);color:#d9dee7}.lvtag.vip{background:linear-gradient(90deg,#b8902a,#f7e7a1);color:#1a1405}
 .seg button.locked{opacity:.55}.seg button.locked::after{content:' 🔒';font-size:.85em}
 #replayUi{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:12px;background:rgba(10,12,18,.78);border:1px solid #d4af37;max-width:calc(100vw - 32px)}
 #replayUi.hidden{display:none}#replayUi .rpRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#replayUi .btn{padding:6px 10px;font-size:14px}
@@ -315,14 +321,14 @@ i.cls{font-style:normal;font-size:10px;font-weight:800;padding:0 4px;border-radi
 
 <div id="menu">
   <div class="left">
-    <div><div class="logo">APEX<span>GP</span></div><div class="tag" id="menuSub">Formula 1 · 24-round championship</div><div id="onlineNow" class="hidden"><i></i><b>0</b> online now<small id="onlineWhat"></small></div></div>
+    <div><div class="logo">APEX<span>GP</span></div><div class="tag" id="menuSub">Formula 1 · 24-round championship</div><div id="lvlBadge"></div><div id="onlineNow" class="hidden"><i></i><b>0</b> online now<small id="onlineWhat"></small></div></div>
     <div class="opt panel"><h4>Series</h4><div class="seg" data-opt="series"><button data-v="f1">F1</button><button data-v="f2">F2</button><button data-v="indy">IndyCar</button><button data-v="gt3">GT3</button><button data-v="lemans">Le Mans</button><button data-v="rally">Rally</button><button data-v="wrc" class="vipser">WRC Stages ★</button><button data-v="miata">MX-5 Cup</button><button data-v="bus" class="vipser">London Bus ★</button></div></div>
     <div class="opt panel hidden" id="optLmClass"><h4>Your Le Mans car</h4><div class="seg" data-opt="lmClass"><button data-v="hyper">Hypercar</button><button data-v="gt3">GT3</button></div></div>
     <div class="opt panel"><h4>Mode</h4><div class="seg" data-opt="mode"><button data-v="race">Quick Race</button><button data-v="champ">Championship</button><button data-v="tt">Time Trial</button><button data-v="mp">Online</button><button data-v="derby" class="vipser">Bus Derby ★</button></div></div>
     <div class="opt panel hidden" id="mpBox"><h4>Online race</h4>
       <div class="lbname">Your driver name <input id="mpName" maxlength="16" placeholder="e.g. FastGuy44"></div>
       <div id="mpOut"><div class="mprow"><button class="btn primary" id="mpCreate">Create room</button></div><div class="mprow"><button class="btn" id="mpRandom">Join random lobby (1v1)</button></div><div class="mprow"><button class="btn" id="ocOpen">🏆 Online championships</button></div><div class="mprow"><input id="mpCode" maxlength="4" placeholder="CODE"><button class="btn" id="mpJoin">Join room</button></div></div>
-      <div id="mpIn" class="hidden"><div class="mpcode">ROOM CODE <b id="mpCodeShow"></b><small>Send this code to your friends</small></div><div id="mpPlayers"></div><button class="btn hidden" id="mpDerby" type="button"></button><div id="mpHostInfo"></div><button class="btn" id="mpLeave">Leave room</button></div>
+      <div id="mpIn" class="hidden"><div class="mpcode">ROOM CODE <b id="mpCodeShow"></b><small>Send this code to your friends</small></div><div id="mpPlayers"></div><div id="lobbyChat"><div id="lcList"></div><div class="mprow"><input id="lcIn" maxlength="80" placeholder="Message the room"><button class="btn" id="lcSend">Send</button></div></div><button class="btn hidden" id="mpDerby" type="button"></button><div id="mpHostInfo"></div><button class="btn" id="mpLeave">Leave room</button></div>
       <div id="mpStatus"></div></div>
     <div class="opt panel hidden" id="lbBox"><h4 id="lbTitle">Global leaderboard</h4><div class="lbname">Your driver name <input id="lbNameIn" maxlength="16" placeholder="e.g. FastGuy44"></div><div id="lbList"></div></div>
     <div class="opt panel hidden" id="seasonBox"><h4>Season</h4><div id="customBox"><div class="seg" data-opt="champType"><button data-v="real">Real calendar</button><button data-v="custom">Custom</button></div><div id="customList"></div></div><div id="seasonInfo"></div><button class="btn" id="newSeason">Start a new season</button></div>
@@ -379,7 +385,7 @@ i.cls{font-style:normal;font-size:10px;font-weight:800;padding:0 4px;border-radi
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
-<script type="module" src="js/main.js?v=liv28g"></script>
+<script type="module" src="js/main.js?v=xp28h"></script>
 <button id="sndBtn" type="button">🔊 Sound on</button>
 <div id="replayUi" class="hidden"><div class="rpRow"><button class="btn" id="rpBack" title="Back 10 s">⏪</button><button class="btn" id="rpPlay">⏸</button><button class="btn" id="rpSpeed">2x</button><span id="rpTime">0:00.000</span><input type="range" id="rpSeek" min="0" max="1" step="0.05" value="0"></div><div class="rpRow"><button class="btn" id="rpPrev">◀</button><span id="rpCar"></span><button class="btn" id="rpNext">▶</button><button class="btn" id="rpCam">🎥 TV</button><button class="btn" id="rpPhoto">📷 Photo</button><button class="btn" id="rpExit">✕ Results</button></div></div>
 <div id="photoBox" class="overlay hidden"><div class="card panel" style="max-width:min(92vw,900px)"><img id="photoImg" alt="Replay photo" style="width:100%;border-radius:8px"><div class="btns" style="flex-direction:row;margin-top:10px"><a class="btn primary" id="photoSave" style="flex:1;text-align:center;text-decoration:none">Save photo</a><button class="btn" id="photoClose" style="flex:1">Close</button></div><div style="color:var(--muted);font-size:13px;margin-top:6px">On iPad or iPhone you can also press and hold the picture to save it.</div></div></div>

@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=liv28g';
-import { World } from './world.js?v=liv28g';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=liv28g';
-import { Sound } from './audio.js?v=liv28g';
-import { Particles, Skids, Fireworks } from './fx.js?v=liv28g';
-import { Weather } from './weather.js?v=liv28g';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=liv28g';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=liv28g';
-import { Net, newCode, loadTurn } from './net.js?v=liv28g';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=liv28g';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=liv28g';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=liv28g';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=xp28h';
+import { World } from './world.js?v=xp28h';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=xp28h';
+import { Sound } from './audio.js?v=xp28h';
+import { Particles, Skids, Fireworks } from './fx.js?v=xp28h';
+import { Weather } from './weather.js?v=xp28h';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=xp28h';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=xp28h';
+import { Net, newCode, loadTurn } from './net.js?v=xp28h';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=xp28h';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=xp28h';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=xp28h';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -178,6 +178,22 @@ function vipExtras(car, x) {
 }
 if (VIP_REVOKED.includes(store.get('apexgp-vip-code'))) { store.set('apexgp-vip', '0'); store.set('apexgp-vip-code', ''); }   // a code the owner switched off
 const isVip = () => store.get('apexgp-vip') === '1';
+/* driver level: XP from every race (VIPs earn double), shown in the menu and next to your name online */
+const myXp = () => Math.max(0, parseInt(store.get('apexgp-xp'), 10) || 0);
+const levelOf = xp => Math.floor((Math.sqrt(1 + 8 * xp / 100) - 1) / 2) + 1;   // level n needs 100 x (1+2+...+(n-1)) XP
+const xpFor = lv => 100 * (lv - 1) * lv / 2;
+function lvlUi() {
+  const el = document.getElementById('lvlBadge'); if (!el) return;
+  const xp = myXp(), lv = levelOf(xp), a = xpFor(lv), b2 = xpFor(lv + 1);
+  el.innerHTML = '<b>LV ' + lv + '</b><span class="lvbar"><i style="width:' + Math.round((xp - a) / (b2 - a) * 100) + '%"></i></span><small>' + (xp - a) + ' / ' + (b2 - a) + ' XP' + (isVip() ? ' · 2x VIP' : '') + '</small>';
+  el.classList.toggle('vip', isVip());
+}
+function addXp(base, why) {
+  const gain = Math.round(base * (isVip() ? 2 : 1)), before = levelOf(myXp()), xp = myXp() + gain; store.set('apexgp-xp', String(xp));
+  const after = levelOf(xp); lvlUi();
+  if (after > before) { radio('LEVEL UP! You are now level ' + after + '.', 'good', 6); try { say('Level up! Level ' + after + '.', true); } catch (e) { /* no voice */ } }
+  return gain;
+}
 /* what free players get: F1 on 8 famous tracks, in Quick Race, Time Trial and online. Everything else is VIP. */
 const FREE_TRACKS = ['melbourne', 'sakhir', 'montecarlo', 'silverstone', 'spa', 'monza', 'austin', 'saopaulo'];
 const trackVip = d => !!d && (d.vip || !FREE_TRACKS.includes(d.id));
@@ -643,7 +659,7 @@ function aiPlan(c, L) {
 function startRace() {
   const Tr = game.T;
   hideAllOverlays(); $('hud').classList.remove('hidden');
-  game.session = 'race'; game.raceTime = 0; game.finishCount = 0; game.paused = false; game.resultsAt = 0; game.state = 'race'; game.fastest = Infinity; game.mode = 1; engMenu(false); if (game.player) game.player.tyreChoice = null; game.derby = (settings.mode === 'derby' && isVip()) || (game.mp && game.mp.derby) ? { t: 0, limit: 180, out: 0 } : null; for (const c of game.cars) c.hp = 100; $('derbyHud').classList.toggle('hidden', !game.derby); if (game.derby) radio((game.mp ? 'ONLINE ' : '') + 'DEMOLITION DERBY! Ram the other buses. Last bus running wins (3 minutes).', 'info', 6); game.fwDone = false; fireworks.stop(); game.fwCar = null; game.champ = null;
+  game.session = 'race'; game.raceTime = 0; game.finishCount = 0; game.paused = false; game.resultsAt = 0; game.state = 'race'; game.fastest = Infinity; game.mode = 1; engMenu(false); if (game.player) game.player.tyreChoice = null; game.derby = (settings.mode === 'derby' && isVip()) || (game.mp && game.mp.derby) ? { t: 0, limit: 180, out: 0 } : null; for (const c of game.cars) c.hp = 100; $('derbyHud').classList.toggle('hidden', !game.derby); if (game.derby) radio((game.mp ? 'ONLINE ' : '') + 'DEMOLITION DERBY! Ram the other buses. Last bus running wins (3 minutes).', 'info', 6); game.fwDone = false; game.xpGiven = false; game.xpGain = 0; fireworks.stop(); game.fwCar = null; game.champ = null;
   clearSC(); game.flag = null; game.dnfTimes = []; game.redWx = false; game.drsHoldLap = 0; $('flag').className = 'hidden';
   game.drsCross = Tr.drs.map(() => ({})); game.to = { issued: null }; game.wx = { announced: 0, level: 0, raining: false, forecastSaid: false };
   for (const c of game.cars) { resetState(c); c.stints = []; c.active = true; c.group.visible = true; }
@@ -1594,7 +1610,7 @@ function checkLaps(c, Tr) {
     else if (c.isPlayer) {
       if (valid && game.session === 'tt' && LB_ON && lt <= c.bestLap) {
         if (!lbName()) radio('Set your driver name in the Time Trial menu to go on the global leaderboard.', 'info', 6);
-        else { registerVipName(); } if (lbName()) lbSubmit(serKey(Tr.def.id), lt).then(pos => { if (pos) radio('Lap ' + fmt(lt) + ' is P' + pos + ' on the global leaderboard!', pos <= 3 ? 'good' : 'info', 6); });
+        else { registerVipName(); } addXp(12); if (lbName()) lbSubmit(serKey(Tr.def.id), lt).then(pos => { if (pos) radio('Lap ' + fmt(lt) + ' is P' + pos + ' on the global leaderboard!', pos <= 3 ? 'good' : 'info', 6); });
       }
       if (valid && (!game.record || lt < game.record) && (game.session === 'tt' || !isRace())) { game.record = lt; store.set(bestKey(Tr), String(lt)); flashMsg('NEW RECORD', 2.5, fmt(lt)); }
       else if (!valid) flashMsg('LAP INVALID', 2, fmt(lt) + ' · track limits');
@@ -1936,7 +1952,7 @@ async function mpRandomLobby() {
       clearInterval(tickT);
       if (!m) { mpStatus('Search cancelled.'); break; }
       mpRandom = true;
-      await net.join(m.code, mpName(), { livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), track: settings.track, laps: settings.laps, rand: 1 });
+      await net.join(m.code, mpName(), { lvl: levelOf(myXp()), livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), track: settings.track, laps: settings.laps, rand: 1 });
       const t0 = performance.now();
       while (net.room.length < 2 && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 250));
       if (net.room.length >= 2 && net.room.findIndex(p => p.id === net.id) < 2) { mpLastInfo = ''; renderRoom(); break; }
@@ -1958,14 +1974,29 @@ function mpRandomCheck() {
     if (!mpAutoT) mpAutoT = setTimeout(() => { mpAutoT = null; if (mpRandom && net.isHost && net.room.length >= 2 && !game.mp) mpHostStart(); }, 5000);
   } else mpStatus('Opponent found: ' + nm + '. The race starts in a few seconds.');
 }
+/* VIP lobby chat in online rooms: VIPs type, everyone reads (also shown on the race radio) */
+let lcLast = 0;
+function lobbyMsg(name, text, vip) {
+  const t = text.replace(/[<>&]/g, '').slice(0, 80).trim(); if (!t) return;
+  const el = document.getElementById('lcList'); if (!el) return;
+  const row = document.createElement('div'); row.innerHTML = '<span class="' + (vip ? 'vipn' : '') + '">' + name.replace(/[<>&]/g, '').slice(0, 16) + ':</span> ' + t;
+  el.appendChild(row); while (el.children.length > 40) el.firstChild.remove(); el.scrollTop = el.scrollHeight;
+  if (game.state === 'race' && game.mp) radio('★ ' + name.replace(/[<>&]/g, '').slice(0, 16) + ': ' + t, 'info', 5);
+}
+function lobbySend() {
+  const inp = $('lcIn'), t = inp.value.trim(); if (!t || !isVip() || !net.code) return;
+  if (performance.now() - lcLast < 1500) return; lcLast = performance.now();
+  net.broadcast('lchat', { text: t.slice(0, 80) }); lobbyMsg(mpName(), t, true); inp.value = '';
+}
+function lobbyUi() { const inp = $('lcIn'); if (!inp) return; inp.disabled = !isVip(); $('lcSend').disabled = !isVip(); inp.placeholder = isVip() ? 'Message the room' : '🔒 Only VIPs can type here'; }
 function mpStatus(t) { $('mpStatus').textContent = t || ''; }
 function renderRoom() {
   const inRoom = !!net.code;
   $('mpOut').classList.toggle('hidden', inRoom); $('mpIn').classList.toggle('hidden', !inRoom);
   if (!inRoom) return;
-  $('mpCodeShow').textContent = mpRandom ? 'RANDOM 1v1' : net.code;
+  $('mpCodeShow').textContent = mpRandom ? 'RANDOM 1v1' : net.code; lobbyUi();
   const links = net.linkInfo(), host = net.room[0];
-  $('mpPlayers').innerHTML = net.room.map((p, k) => '<div class="mpp"><i style="background:' + LIVERIES[p.livery || 0] + '"></i>' + (p.vip ? '<span class="vipn">' : '') + String(p.name || 'Driver').replace(/[<>&]/g, '') + (p.vip ? '</span> <span class="tag vip">VIP</span>' : '') +
+  $('mpPlayers').innerHTML = net.room.map((p, k) => '<div class="mpp"><i style="background:' + LIVERIES[p.livery || 0] + '"></i>' + (p.lvl ? '<span class="lvtag' + (p.vip ? ' vip' : '') + '">LV ' + (p.lvl | 0) + '</span> ' : '') + (p.vip ? '<span class="vipn">' : '') + String(p.name || 'Driver').replace(/[<>&]/g, '') + (p.vip ? '</span> <span class="tag vip">VIP</span>' : '') +
     (k === 0 ? ' <span class="tag">HOST</span>' : '') + (p.id === net.id ? ' <span class="tag you">YOU</span>' : ' <span class="tag ' + (links[p.id] ? 'ok' : '') + '">' + (links[p.id] ? 'DIRECT' : 'RELAY') + '</span>') + '</div>').join('');
   const db = $('mpDerby'); if (db) { db.classList.toggle('hidden', !net.isHost || mpRandom || !!game.ocPending); db.textContent = isVip() ? '🚌 Bus Demolition Derby ★: ' + (settings.mpDerby ? 'ON' : 'OFF') : '🔒 Bus Demolition Derby ★ (VIP hosts only)'; db.classList.toggle('primary', !!(settings.mpDerby && isVip())); }
   $('mpHostInfo').textContent = host && host.id !== net.id && host.derby ? 'Host has picked the London Bus Demolition Derby ★ (everyone in a bus, last one running wins)' : host && host.id !== net.id && host.track !== undefined ? 'Host has picked ' + (SERIES[host.series] || SER).name + ' · ' + TRACKS[host.track].name + ' · ' + host.laps + ' laps' + (host.quali ? ' · with qualifying' : '') : (net.isHost ? 'You are the host: pick the track, laps and qualifying, then press Start.' : '');
@@ -1983,8 +2014,8 @@ function refreshStartBtn() {
 }
 function mpShareInfo() {
   if (!net.code) return;
-  const info = JSON.stringify([SER.id, settings.track, settings.laps, myLivery(), mpName(), myExtras(), settings.quali, myNum(), myHelmet(), !!settings.mpDerby]);
-  if (info !== mpLastInfo) { mpLastInfo = info; net.setInfo({ derby: settings.mpDerby && isVip() ? 1 : 0, series: SER.id, track: settings.track, laps: settings.laps, quali: settings.quali === 'on' ? 1 : 0, livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), name: mpName() }); }
+  const info = JSON.stringify([SER.id, settings.track, settings.laps, myLivery(), mpName(), myExtras(), settings.quali, myNum(), myHelmet(), !!settings.mpDerby, levelOf(myXp())]);
+  if (info !== mpLastInfo) { mpLastInfo = info; net.setInfo({ derby: settings.mpDerby && isVip() ? 1 : 0, series: SER.id, track: settings.track, laps: settings.laps, quali: settings.quali === 'on' ? 1 : 0, livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), name: mpName(), lvl: levelOf(myXp()) }); }
 }
 async function mpEnter(code, fixed = false) {
   await loadTurn(METERED_APP, METERED_KEY);
@@ -1992,7 +2023,7 @@ async function mpEnter(code, fixed = false) {
   $('mpName').classList.remove('need');
   mpStatus(fixed ? 'Joining the championship race lobby…' : code ? 'Joining room ' + code + '…' : 'Creating room…');
   try {
-    await net.join(code || newCode(), mpName(), { livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), track: settings.track, laps: settings.laps, quali: settings.quali === 'on' ? 1 : 0, series: SER.id, ocPid: ocMe().id });
+    await net.join(code || newCode(), mpName(), { lvl: levelOf(myXp()), livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), track: settings.track, laps: settings.laps, quali: settings.quali === 'on' ? 1 : 0, series: SER.id, ocPid: ocMe().id });
     if (code && !fixed) {
       // joining: make sure somebody is actually in that room (a mistyped code would otherwise make a new, empty room)
       const t0 = performance.now();
@@ -2013,6 +2044,10 @@ net.on('peerLeft', id => {
 });
 net.on('msg', m => {
   if (m.t === 'start' && m.cfg) startMp(m.cfg); else if (m.t === 'qlap') mpQualiLap(m);
+  else if (m.t === 'lchat') {   // VIP lobby chat: only messages from players the room says are VIP are shown
+    const who = net.room.find(p => p.id === m.from); if (!who || !who.vip) return;
+    lobbyMsg(String(who.name || 'Driver'), String(m.text || ''), true);
+  }
   else if (m.t === 'chat' && game.mp) { const c = carByNet(m.from), q = QCHAT[m.k | 0]; if (c && q) radio('★ ' + c.name + ': ' + q, 'info', 4); }
   else if (m.t === 'dsq' && game.mp) { const c = carByNet(m.from); if (c && !c.dsq) { c.dsq = m.why || 'driving the wrong way'; c.dnf = true; c.retire = { why: 'dsq', side: c.lat >= 0 ? 1 : -1, dmg: { ...c.dmg } }; radio(c.name + ' has been disqualified for ' + c.dsq + '.', 'warn', 5); } }
   else if (m.t === 'fw' && game.mp) {
@@ -2817,6 +2852,12 @@ function replayPhoto() {
 
 function showResults() {
   const Tr = game.T, champ = settings.mode === 'champ';
+  if (!game.xpGiven && game.player && game.session === 'race') {
+    game.xpGiven = true;
+    const p = game.player, pos = positionOf(p), n = game.cars.length, laps = clamp(Math.floor((p.prog || 0) / Tr.N), 0, game.laps || 0);
+    const base = p.dnf ? 10 : 40 + Math.max(0, n - pos) * 12 + Math.min(laps, 60) * 8 + (pos === 1 ? 100 : pos <= 3 ? 40 : 0) + (game.mp ? 50 : 0);
+    game.xpGain = addXp(base);
+  }
   // two-compound rule for dry races
   if (game.laps >= 5 && !game.mp) for (const c of game.cars) { const st = c.stints || []; if (!c.dnf && !st.some(x => !SLICK(x)) && new Set(st).size < 2 && !c.rulePen) { c.rulePen = true; c.penalty += 30; } }
   const rows = game.cars.map(c => {
@@ -2827,7 +2868,7 @@ function showResults() {
   let fl = Infinity; rows.forEach(r => fl = Math.min(fl, r.c.bestLap));
   const pIdx = rows.findIndex(r => r.c.isPlayer) + 1, pr = rows[pIdx - 1];
   $('resTitle').textContent = pr.c.dnf ? 'Retired' : pIdx === 1 ? 'Victory!' : 'Finished P' + pIdx;
-  $('resSub').textContent = (champ ? 'Round ' + (calIdx().indexOf(settings.track) + 1) + ' of ' + calIdx().length + ' · ' : '') + Tr.def.name + ' · ' + game.laps + ' laps';
+  $('resSub').textContent = (game.xpGain ? '+' + game.xpGain + ' XP' + (isVip() ? ' (VIP double)' : '') + ' · Level ' + levelOf(myXp()) + ' · ' : '') + (champ ? 'Round ' + (calIdx().indexOf(settings.track) + 1) + ' of ' + calIdx().length + ' · ' : '') + Tr.def.name + ' · ' + game.laps + ' laps';
   let html = '<tr><th>Pos</th><th>Driver</th><th>Team</th><th>Time</th><th>Best lap</th><th>Tyres</th>' + (champ ? '<th>Pts</th>' : '') + '</tr>';
   rows.forEach((r, k) => {
     const time = r.c.dsq ? 'DSQ' : r.c.wrecked ? 'WRECKED' : r.c.dnf ? 'DNF' : game.derby ? (k === 0 ? 'WINNER' : Math.round(r.c.hp ?? 100) + '% left') : k === 0 ? fmt(r.t) : '+' + (r.t - rows[0].t).toFixed(3) + (r.est ? '*' : '');
@@ -3138,7 +3179,7 @@ function initMenu() {
   $('vipFin').onclick = () => { settings.vipFin = ((settings.vipFin | 0) + 1) % FINISHES.length; paintChanged(); };
   for (const id of ['vipC1', 'vipC2']) $(id).addEventListener('input', () => { settings[id] = $(id).value; settings.vipPaint = true; paintChanged(); });
   $('vipFw').onclick = () => { settings.vipFw = settings.vipFw === false; saveSettings(); vipUi(); };
-  vipUi();
+  vipUi(); lvlUi();
   window.__vipChanged = legacy => { vipUi(); refreshMenu(); $('vipMsg').textContent = legacy ? 'VIP codes are now checked online. Enter your VIP code once more to keep your VIP.' : 'Your VIP code has been switched off.'; };
   if (store.get('apexgp-vip-reenter') === '1' && !isVip()) $('vipMsg').textContent = 'VIP codes are now checked online. Enter your VIP code once more to keep your VIP.';
   vipVerify();
@@ -3162,6 +3203,7 @@ function initMenu() {
   $('mpRandom').onclick = () => { takeName(); mpRandomLobby(); };
   $('mpJoin').onclick = () => { takeName(); const c = $('mpCode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length === 4) { mpRandom = false; mpEnter(c); } else mpStatus('Room codes are 4 letters or numbers.'); };
   $('ocOpen').onclick = ocOpen; $('ocClose').onclick = ocClose; setInterval(ocAutoStart, 1000);
+  $('lcSend').onclick = lobbySend; $('lcIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') lobbySend(); });
   $('mpDerby').onclick = () => { if (!isVip()) { settings.mpDerby = false; mpStatus('The bus derby is VIP only: only a VIP can host one. Enter a VIP code to unlock it.'); return; } settings.mpDerby = !settings.mpDerby; saveSettings(); mpShareInfo(); renderRoom(); };
   $('mpLeave').onclick = async () => { game.ocPending = null; mpRandom = false; clearTimeout(mpAutoT); mpAutoT = null; await net.leave(); renderRoom(); refreshStartBtn(); mpStatus(''); };
   $('newSeason').onclick = () => { store.del(seasonKey()); refreshMenu(); withLoading(() => buildTrack(settings.track)); };
@@ -3291,7 +3333,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=liv28g');
+await loadCarModel('js/car.bin?v=xp28h');
 initMenu();
 requestAnimationFrame(frame);
 
