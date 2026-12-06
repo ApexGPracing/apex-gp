@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29b';
-import { World } from './world.js?v=room29b';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29b';
-import { Sound } from './audio.js?v=room29b';
-import { Particles, Skids, Fireworks } from './fx.js?v=room29b';
-import { Weather } from './weather.js?v=room29b';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29b';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29b';
-import { Net, newCode, loadTurn } from './net.js?v=room29b';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29b';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29b';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29b';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29c';
+import { World } from './world.js?v=room29c';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29c';
+import { Sound } from './audio.js?v=room29c';
+import { Particles, Skids, Fireworks } from './fx.js?v=room29c';
+import { Weather } from './weather.js?v=room29c';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29c';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29c';
+import { Net, newCode, loadTurn } from './net.js?v=room29c';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29c';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29c';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29c';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -1201,7 +1201,7 @@ function aiInput(c, dt, Tr) {
   const pace = c.pace > 1 ? 1 + (c.pace - 1) * clamp((72 - target) / 30, 0, 1) : c.pace;
   // worn tyres hurt the AI as much as they hurt you: corner speed drops with the lost grip, and past the cliff (100% worn) it falls away fast
   const wornT = c.tyre ? c.tyre.wear : 0, cliff = Math.max(0, wornT - 0.95);
-  target = Math.min(target * pace * Math.pow(Math.min(1.04, c.gripTD || 1), 0.8) * Math.sqrt(c.boost || 1) * (1 - Math.min(0.12, cliff * 0.35)) * (c.yieldT > 0 ? 0.9 : 1), follow);
+  target = Math.min(target * pace * Math.pow(Math.min(1.04, c.gripTD || 1), 0.66) * Math.sqrt(c.boost || 1) * (1 - Math.min(0.12, cliff * 0.33)) * (c.yieldT > 0 ? 0.9 : 1), follow);
   // aggressive drivers brake later when they are attacking
   if (c.attackT > 0 && clearRun) target *= 1 + 0.012 * per.agg;
   if (racing() && c.maxDone < 0 && game.raceTime < 40 && !clearRun) target *= 0.96;
@@ -3423,7 +3423,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=room29b');
+await loadCarModel('js/car.bin?v=room29c');
 initMenu();
 requestAnimationFrame(frame);
 
