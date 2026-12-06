@@ -14,6 +14,9 @@ export const CLASSES = {
   // (huge power, turbo lag, big rear wing)
   classic60: { label: '1960s', model: 'classic60', drag: 0.78, vmax: 0.8, power: 0.55, grip: 0.62, brake: 0.58, drs: false, eng: { lo: 4500, hi: 10500, cyl: 8, roar: 0.7, scream: 0.05, scBase: 0.08, band: 1.0, q: 0.8, rasp: 1.0, bright: 1.15, comb: 1.3, half: 1.1, pulse: 1.0, combMix: 0.08, voice: 0.15, rough: 1.25, pnoise: 1.7, ptone: 1.1, growl: 0.5, spread: 0.9, plp: 1.0, rlp: 1.0, cut: 0.08 } },
   turbo80: { label: '1980s TURBO', model: 'turbo80', drag: 1.05, vmax: 0.97, power: 1.12, grip: 0.82, brake: 0.78, drs: false, eng: { lo: 6000, hi: 11500, cyl: 6, roar: 0.9, scream: 0.05, scBase: 0.08, band: 1.0, q: 0.8, rasp: 0.8, bright: 0.85, comb: 1.3, pulse: 1.0, combMix: 0.1, voice: 0.15, rough: 1.1, pnoise: 1.4, ptone: 0.85, growl: 0.45, spread: 0.7, plp: 0.7, rlp: 0.75, turbo: 1, cut: 0.06 } },
+  // VIP: a 125cc two-stroke kart (tiny, light, huge grip, buzzing) and a 911-style flat-six one-make Cup car
+  kart: { label: 'KART', model: 'kart', drag: 1.15, vmax: 0.4, power: 0.36, grip: 0.98, brake: 0.95, drs: false, eng: { lo: 6000, hi: 15000, cyl: 2, roar: 0.3, scream: 0.05, scBase: 0.05, rasp: 1.2, bright: 1.3, comb: 1.3, pulse: 1.0, combMix: 0.08, voice: 0.1, rough: 1.4, pnoise: 1.6, ptone: 1.5, growl: 0.3, spread: 0.4, plp: 1.1, rlp: 1.1 } },
+  cup: { label: 'CUP', model: 'cup', drag: 0.88, vmax: 0.74, power: 0.56, grip: 0.76, brake: 0.8, drs: false, eng: { lo: 4000, hi: 9000, cyl: 6, roar: 0.7, scream: 0.05, scBase: 0.06, rasp: 0.9, bright: 1.05, comb: 1.3, pulse: 1.0, combMix: 0.08, voice: 0.12, rough: 1.15, pnoise: 1.5, ptone: 1.05, growl: 0.45, spread: 0.6, plp: 0.9, rlp: 0.9 } },
   v10: { label: 'V10', model: 'f1', drag: 0.95, vmax: 1.06, power: 1.25, grip: 1.0, brake: 1.05, drs: false, eng: { lo: 9000, hi: 19000, cyl: 10, roar: 0.65, scream: 0.06, sc2: 2.0, band: 0.8, q: 0.8, rasp: 0.85, blow: 0.2, bright: 1.05, comb: 1.4, half: 1.15, pulse: 1.0, combMix: 0.05, voice: 0.1, rough: 1.15, pnoise: 1.5, ptone: 1.15, cut: 0.04, growl: 0.5, spread: 0.85, scBase: 0.08 } },
   // MX-5 Cup: ~180 hp spec roadster, light and grippy, ~200 km/h; London double-decker bus: heavy, slow, wallowy
   miata: { label: 'MX-5', model: 'miata', drag: 0.9, vmax: 0.62, power: 0.44, grip: 0.84, brake: 0.72, drs: false, eng: { lo: 2400, hi: 7500, cyl: 4, roar: 1.3, scream: 0.03, scBase: 0.06, pulse: 1.0, combMix: 0.1, voice: 0.15, rough: 1.0, pnoise: 1.4, ptone: 0.7, growl: 0.5, spread: 0.5, bright: 0.8, comb: 1.3, plp: 0.85, rlp: 0.85 } },
@@ -133,6 +136,24 @@ export const SERIES = {
     teams: [T('McCumbee McAleer Racing', '#0b2a66', '#f2c200'), T('Hixon Motor Sports', '#f2f2f2', '#d40000'), T('JTR Motorsports Engineering', '#111111', '#39ff14'), T('Spark Performance', '#ff6a00', '#111111'), T('Copeland Motorsports', '#1e5fd0', '#f2f2f2'), T('BSI Racing', '#c0c4ca', '#7a1fa2')],
     drivers: [D('Jake Morrow', 'MOR', [0.84, 0.8, 0.7, 0.84, 1], 2, 0), D('Tyler Benning', 'BEN', [0.86, 0.8, 0.7, 0.84, 1], 3, 0), D('Cole Hastings', 'HAS', [0.88, 0.8, 0.7, 0.84, 1], 4, 0), D('Ryan Delgado', 'DEL', [0.90, 0.8, 0.7, 0.84, 1], 5, 1), D('Maddie Kerr', 'KER', [0.92, 0.8, 0.7, 0.84, 1], 6, 1), D('Evan Pruitt', 'PRU', [0.84, 0.8, 0.7, 0.84, 1], 7, 1), D('Sam Okafor', 'OKA', [0.86, 0.8, 0.7, 0.84, 1], 8, 2), D('Luis Navarro', 'NAV', [0.88, 0.8, 0.7, 0.84, 1], 9, 2), D('Grant Whitfield', 'WHI', [0.90, 0.8, 0.7, 0.84, 1], 10, 2), D('Kaylee Brooks', 'BRO', [0.92, 0.8, 0.7, 0.84, 1], 11, 3), D('Owen Tatum', 'TAT', [0.84, 0.8, 0.7, 0.84, 1], 12, 3), D('Drew Calloway', 'CAL', [0.86, 0.8, 0.7, 0.84, 1], 13, 3), D('Marcus Fenn', 'FEN', [0.88, 0.8, 0.7, 0.84, 1], 14, 4), D('Riley Shaw', 'SHA', [0.90, 0.8, 0.7, 0.84, 1], 15, 4), D('Noah Lindqvist', 'LIN', [0.92, 0.8, 0.7, 0.84, 1], 16, 4), D('Ava Sinclair', 'SIN', [0.84, 0.8, 0.7, 0.84, 1], 17, 5), D('Ben Ortega', 'ORT', [0.86, 0.8, 0.7, 0.84, 1], 18, 5), D('Chase Dalton', 'DAL', [0.88, 0.8, 0.7, 0.84, 1], 19, 5)],
   },
+  cup: {
+    id: 'cup', name: 'Flat-Six Supercup', short: 'CUP', cls: 'cup', laps: 6, vip: true,
+    // VIP only: a one-make cup for 911-style flat-six racers on the F1 support-race calendar (team and driver names are made up)
+    calendar: ['imola', 'montecarlo', 'barcelona', 'spielberg', 'silverstone', 'spa', 'budapest', 'zandvoort', 'monza'],
+    teams: [T('Rennhaus Racing', '#f2f2f2', '#d40000'), T('Aquaflow Rennhaus', '#ff2bd6', '#1e5fd0'), T('Kessel Motorsport', '#111111', '#f2c200'), T('Nordring Team', '#0b2a66', '#e8e8e8'), T('Riviera Sport', '#1e5fd0', '#f2f2f2'), T('Velocità Squadra', '#d40000', '#111111')],
+    drivers: [D('Lukas Brenner', 'BRE', [0.9, 0.8, 0.75, 0.86, 1], 1, 0), D('Matteo Ricci', 'RIC', [0.88, 0.8, 0.75, 0.85, 1], 2, 0), D('Jonas Falk', 'FAL', [0.89, 0.8, 0.75, 0.86, 1], 3, 1), D('Emil Varga', 'VAR', [0.87, 0.8, 0.75, 0.85, 1], 4, 1),
+      D('Theo Marchand', 'MAR', [0.88, 0.8, 0.75, 0.85, 1], 5, 2), D('Sander Vos', 'VOS', [0.86, 0.8, 0.75, 0.84, 1], 6, 2), D('Leon Hartmann', 'HAR', [0.87, 0.8, 0.75, 0.85, 1], 7, 3), D('Nico Brandt', 'BRA', [0.85, 0.8, 0.75, 0.84, 1], 8, 3),
+      D('Aaron Kessler', 'KES', [0.86, 0.8, 0.75, 0.84, 1], 9, 4), D('Pierre Laval', 'LAV', [0.85, 0.8, 0.75, 0.83, 1], 10, 4), D('Dario Conti', 'CON', [0.84, 0.8, 0.75, 0.83, 1], 11, 5), D('Max Oberg', 'OBE', [0.85, 0.8, 0.75, 0.84, 1], 12, 5)],
+  },
+  kart: {
+    id: 'kart', name: 'Karting', short: 'KART', cls: 'kart', laps: 10, vip: true,
+    // VIP only: 125cc karts on three kart circuits (made-up drivers)
+    calendar: ['kartarena', 'kartlake', 'kartdome'],
+    teams: [T('Zippy Kart Club', '#111111', '#39ff14'), T('Redline Juniors', '#f2f2f2', '#d40000'), T('Bluebolt Karting', '#1e5fd0', '#f2c200'), T('Orange Apex', '#ff6a00', '#111111'), T('Pink Rocket', '#ff2bd6', '#f2f2f2')],
+    drivers: [D('Charlie Dunn', 'DUN', [0.86, 0.85, 0.7, 0.84, 1], 7, 0), D('Ollie Price', 'PRI', [0.85, 0.85, 0.7, 0.84, 1], 14, 0), D('Mia Castell', 'CAS', [0.87, 0.85, 0.7, 0.84, 1], 21, 1), D('Leo Fischer', 'FIS', [0.84, 0.85, 0.7, 0.84, 1], 33, 1),
+      D('Sam Okafor', 'OKA', [0.86, 0.85, 0.7, 0.84, 1], 44, 2), D('Ruby Hale', 'HAL', [0.83, 0.85, 0.7, 0.84, 1], 55, 2), D('Finn Larsen', 'LAR', [0.85, 0.85, 0.7, 0.84, 1], 63, 3), D('Ava Romero', 'ROM', [0.84, 0.85, 0.7, 0.84, 1], 77, 3),
+      D('Jay Kapoor', 'KAP', [0.83, 0.85, 0.7, 0.84, 1], 88, 4), D('Ellie Byrne', 'BYR', [0.82, 0.85, 0.7, 0.84, 1], 99, 4)],
+  },
   bus: {
     id: 'bus', name: 'London Bus Racing', short: 'BUS', cls: 'bus', laps: 3, vip: true,
     // VIP only: double-deckers flat out round London and a few famous circuits (route teams, made-up drivers)
@@ -141,4 +162,4 @@ export const SERIES = {
     drivers: [D('Alfie Barker', 'BAR', [0.82, 0.9, 0.55, 0.8, 1], 9, 0), D('Darren Pike', 'PIK', [0.85, 0.9, 0.55, 0.8, 1], 9, 0), D('Shaz Okonjo', 'OKO', [0.88, 0.9, 0.55, 0.8, 1], 11, 1), D('Terry Mulligan', 'MUL', [0.91, 0.9, 0.55, 0.8, 1], 11, 1), D('Priya Kaur', 'KAU', [0.82, 0.9, 0.55, 0.8, 1], 15, 2), D('Gavin Hollis', 'HOL', [0.85, 0.9, 0.55, 0.8, 1], 15, 2), D('Beryl Nash', 'NAS', [0.88, 0.9, 0.55, 0.8, 1], 24, 3), D('Kofi Mensah', 'MEN', [0.91, 0.9, 0.55, 0.8, 1], 24, 3), D('Dot Hennessey', 'HEN', [0.82, 0.9, 0.55, 0.8, 1], 73, 4), D('Lenny Croft', 'CRO', [0.85, 0.9, 0.55, 0.8, 1], 73, 4), D('Tash Byrne', 'BYR', [0.88, 0.9, 0.55, 0.8, 1], 390, 5), D('Wilf Ashdown', 'ASH', [0.91, 0.9, 0.55, 0.8, 1], 390, 5)],
   },
 };
-export const SERIES_ORDER = ['f1', 'f2', 'indy', 'gt3', 'lemans', 'rally', 'wrc', 'miata', 'bus'];
+export const SERIES_ORDER = ['f1', 'f2', 'indy', 'gt3', 'lemans', 'rally', 'wrc', 'miata', 'bus', 'cup', 'kart'];

@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room28i';
-import { World } from './world.js?v=room28i';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room28i';
-import { Sound } from './audio.js?v=room28i';
-import { Particles, Skids, Fireworks } from './fx.js?v=room28i';
-import { Weather } from './weather.js?v=room28i';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room28i';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room28i';
-import { Net, newCode, loadTurn } from './net.js?v=room28i';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room28i';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room28i';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room28i';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29a';
+import { World } from './world.js?v=room29a';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29a';
+import { Sound } from './audio.js?v=room29a';
+import { Particles, Skids, Fireworks } from './fx.js?v=room29a';
+import { Weather } from './weather.js?v=room29a';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29a';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29a';
+import { Net, newCode, loadTurn } from './net.js?v=room29a';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29a';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29a';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29a';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -403,7 +403,7 @@ const game = { state: 'menu', T: null, cars: [], player: null, mate: null, sessi
 const cm = parseInt(store.get('apexgp-cam'), 10); if (cm >= 0 && cm < CAMS.length) game.camMode = cm;
 const keys = {};
 // VIP cars (not online): the V10 monster and the 1960s / 1980s classics; their times are kept separate
-const VIP_CARS = [['', 'Off'], ['v10', 'V10 monster'], ['classic60', '1960s classic'], ['turbo80', '1980s turbo'], ['f2', 'F2'], ['indy', 'IndyCar'], ['gt3', 'GT3'], ['hyper', 'Hypercar'], ['rally', 'Rally car'], ['miata', 'MX-5'], ['bus', 'London bus']];   // any car on any track
+const VIP_CARS = [['', 'Off'], ['v10', 'V10 monster'], ['classic60', '1960s classic'], ['turbo80', '1980s turbo'], ['f2', 'F2'], ['indy', 'IndyCar'], ['gt3', 'GT3'], ['hyper', 'Hypercar'], ['rally', 'Rally car'], ['miata', 'MX-5'], ['bus', 'London bus'], ['cup', 'Flat-Six Cup car'], ['kart', 'Go-kart']];   // any car on any track
 /* VIP daily challenge: one track, car and sky for everyone each day (UTC), Time Trial, its own leaderboard */
 function dailyToday() {
   const d = new Date(), date = d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0');
@@ -1808,6 +1808,64 @@ function showRadio(text, kind, dur, who) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, dur * 1000);
 }
 function pumpRadio() { if (radioQ.length && performance.now() >= radioNext) showRadio(...radioQ.shift()); }
+
+/* ---- VIP rally co-driver: reads pace notes for the corners ahead, as a real co-driver does.
+   Corners come from the track's curvature: direction, severity (hairpin, then 1 = slowest to 6 = nearly flat),
+   "long", "tightens", "into" when the next corner follows straight on, and the distance to the next one. ---- */
+const coOn = () => isVip() && settings.coDriver !== false && game.player && game.player.spec && game.player.spec.slide && game.player.spec.slide.awd && !game.derby;
+const NUMW = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+function paceNotes(Tr) {
+  if (Tr.notes) return Tr.notes;
+  const N = Tr.N, DS = Tr.length / N, k = Tr.curv, on = i => Math.abs(k[((i % N) + N) % N]) > 1 / 220;
+  // start the scan on a straight so no corner is split across the start
+  let s0 = 0; while (s0 < N && on(s0)) s0++;
+  const raw = [];
+  for (let j = 0; j < N; j++) {
+    const i = (s0 + j) % N; if (!on(i)) continue;
+    const sg = Math.sign(k[i]); let e = j; while (e + 1 < N && on(s0 + e + 1) && Math.sign(k[(s0 + e + 1) % N]) === sg) e++;
+    let mx = 0, at = j; for (let t = j; t <= e; t++) { const a = Math.abs(k[(s0 + t) % N]); if (a > mx) { mx = a; at = t; } }
+    const len = (e - j + 1) * DS;
+    if (len >= 12 || mx > 1 / 60) raw.push({ a: (s0 + j) % N, j, e, sg, r: 1 / mx, len, tight: at - j > (e - j) * 0.62 && len > 35 });
+    j = e;
+  }
+  const sev = r => r < 17 ? 0 : r < 26 ? 1 : r < 40 ? 2 : r < 60 ? 3 : r < 90 ? 4 : r < 135 ? 5 : r < 220 ? 6 : 7;
+  const notes = [];
+  for (let n = 0; n < raw.length; n++) {
+    const c = raw[n], v = sev(c.r); if (v > 6) continue;
+    const dir = c.sg > 0 ? 'left' : 'right', D = c.sg > 0 ? 'L' : 'R';
+    let say = v === 0 ? 'hairpin ' + dir : dir + ' ' + NUMW[v], txt = v === 0 ? 'HAIRPIN ' + D : D + v;
+    if (c.len > 70 && v > 0) { say += ' long'; txt += ' long'; }
+    if (c.tight) { say += ' tightens'; txt += ' tightens'; }
+    if (v <= 2 && c.r < 40) { say += ", don't cut"; txt += ' ⚠'; }
+    const nx = raw[(n + 1) % raw.length], gap = (((nx.a - (c.a + c.e - c.j)) % N) + N) % N * DS;
+    if (raw.length > 1 && sev(nx.r) <= 6) { if (gap < 35) { say += ', into'; txt += ' ›'; } else if (gap >= 80) { const m = gap >= 400 ? Math.round(gap / 100) * 100 : Math.round(gap / 50) * 50; say += ', ' + m; txt += ' · ' + m; } }
+    notes.push({ i: c.a, say, txt });
+  }
+  return (Tr.notes = notes);
+}
+let coVoice = null, coNext = -1, coLastIdx = -1;
+function coSay(text) {
+  if (!voiceOn()) return;
+  try {
+    const ss = window.speechSynthesis;
+    if (!coVoice) { const vs = ss.getVoices(); coVoice = vs.find(v => /en-(GB|IE|AU)/i.test(v.lang) && /female|libby|sonia|maisie|karen|moira|serena|fiona/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang) && v !== radioVoice) || null; }
+    if (ss.pending) ss.cancel();   // never fall behind the car: drop a note that hasn't been read yet
+    const u = new SpeechSynthesisUtterance(text); if (coVoice) u.voice = coVoice; u.rate = 1.3; u.pitch = 1.12; u.volume = 1; ss.speak(u);
+  } catch (e) { /* no speech */ }
+}
+function coDriverTick(p, Tr) {
+  if (!coOn() || !(game.phase === 'race' || game.phase === 'run') || (p.pit && p.pit.stage)) { coNext = -1; return; }
+  const notes = paceNotes(Tr); if (!notes.length) return;
+  const N = Tr.N, DS = Tr.length / N, ahead = i => ((i - p.idx) % N + N) % N;
+  // (re)find the next note after a reset, a spin backwards or a long jump
+  if (coNext < 0 || Math.abs(((p.idx - coLastIdx + N / 2) % N + N) % N - N / 2) > 60) { coNext = 0; let best = Infinity; notes.forEach((n, q) => { const a = ahead(n.i); if (a > 4 && a < best) { best = a; coNext = q; } }); }
+  coLastIdx = p.idx;
+  const n = notes[coNext], d = ahead(n.i) * DS, lead = Math.max(40, Math.abs(p.v) * 2.6);
+  if (d < lead && d > 0) {
+    coSay(n.say); showRadio(n.txt.toUpperCase(), 'info', 2.6, 'CO-DRIVER');
+    coNext = (coNext + 1) % notes.length;
+  } else if (ahead(n.i) > N - 6) coNext = (coNext + 1) % notes.length;   // already past it
+}
 function gapTo(a, b) {
   const bk = Math.min(a.lastBucket, b.lastBucket), ta = a.splits[bk], tb = b.splits[bk];
   return ta !== undefined && tb !== undefined ? Math.abs(ta - tb) : null;
@@ -2407,6 +2465,7 @@ function update(dt) {
   const Tr = game.T, p = game.player;
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('msg').classList.remove('show'); }
   pumpRadio();
+  if (p && Tr) coDriverTick(p, Tr);
   if (game.phase === 'idle') return;
   if (game.phase === 'red') { game.redT -= dt; if (game.redT <= 0) restartFromRed(); return; }
   if (game.phase === 'garage') { p.rpm += (4000 - p.rpm) * Math.min(1, dt * 2); if (keys.w) leaveGarage(); return; }
@@ -2590,7 +2649,7 @@ function updateCamera(dt, time) {
   } else {
     // chase cam follows the direction of travel so slides are visible
     const slipLook = clamp(c.slip, -0.6, 0.6);
-    const big = c.closed === 'bus' ? 1.9 : 1;   // a double-decker needs the camera further back and higher
+    const big = c.closed === 'bus' ? 1.9 : c.closed === 'kart' ? 0.72 : 1;   // a double-decker needs the camera further back and higher
     g.localToWorld(tmpV.set(Math.sin(slipLook) * 9.8 * big, 2.9 * big * (big > 1 ? 1.3 : 1), -9.8 * big * Math.cos(slipLook))); g.localToWorld(tmpL.set(-c.steer * 1.2, 1.0 * big, 5));
     if (camPos.lengthSq() === 0) { camPos.copy(tmpV); camLook.copy(tmpL); }
     camPos.lerp(tmpV, 1 - Math.exp(-dt * 7)); camLook.lerp(tmpL, 1 - Math.exp(-dt * 12));
@@ -3147,6 +3206,7 @@ function initMenu() {
     $('vipV10').textContent = 'VIP car: ' + (VIP_CARS.find(v => v[0] === (settings.vipCar ?? (settings.vipV10 ? 'v10' : ''))) || VIP_CARS[0])[1];
     { const D = dailyToday(); $('vipDaily').textContent = '🏆 Daily challenge: ' + TRACKS[D.track].name + ' · ' + VIP_CARS.find(v => v[0] === D.car)[1] + (D.sky ? ' · ' + SKIES.find(v => v[0] === D.sky)[1] : '') + (dailyOn() ? ' ✓' : ''); }
     $('vipVoice').textContent = 'Team radio voice: ' + (settings.vipVoice !== false ? 'On' : 'Off');
+    $('vipCo').textContent = 'Rally co-driver: ' + (settings.coDriver !== false ? 'On' : 'Off');
     $('vipTrail').textContent = 'Light trail: ' + TRAIL_NAMES[(settings.vipTrail | 0) % TRAILS.length];
     $('vipSky').textContent = 'Sky: ' + (SKIES.find(v => v[0] === mySky()) || SKIES[0])[1];
     $('vipPaint').textContent = 'Custom paint: ' + (settings.vipPaint ? 'On' : 'Off'); $('vipFin').textContent = 'Finish: ' + FINISHES[(settings.vipFin | 0) % FINISHES.length][0];
@@ -3175,6 +3235,7 @@ function initMenu() {
     $('vipMsg').textContent = "Today's challenge is set: Time Trial at " + TRACKS[D.track].name + ' in the ' + VIP_CARS.find(v => v[0] === D.car)[1] + '. Press Start and set the fastest lap: it has its own VIP leaderboard, and a new challenge comes every day.';
     $('startBtn').scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
+  $('vipCo').onclick = () => { settings.coDriver = settings.coDriver === false; saveSettings(); vipUi(); if (settings.coDriver !== false) coSay('Co-driver ready. Left four into right three, 100.'); };
   $('vipVoice').onclick = () => { settings.vipVoice = settings.vipVoice === false; saveSettings(); vipUi(); if (settings.vipVoice !== false) say('Radio check. Loud and clear, ' + myCallName() + '.', true); };
   $('vipTrail').onclick = () => { settings.vipTrail = ((settings.vipTrail | 0) + 1) % TRAILS.length; saveSettings(); vipUi(); mpLastInfo = ''; mpShareInfo(); };
   $('vipSky').onclick = () => { const k = (SKIES.findIndex(v => v[0] === mySky()) + 1) % SKIES.length; settings.vipSky = SKIES[k][0]; saveSettings(); vipUi(); };
@@ -3339,7 +3400,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=room28i');
+await loadCarModel('js/car.bin?v=room29a');
 initMenu();
 requestAnimationFrame(frame);
 

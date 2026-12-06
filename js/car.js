@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { canvasTex } from './util.js?v=room28i';
+import { canvasTex } from './util.js?v=room29a';
 
 /* A generic open-wheeler built to the shape of the 2025 technical rules:
    ground-effect floor, undercut sidepods with downwash ramps, 4-element front wing,
@@ -262,8 +262,8 @@ export function setCarLod(car, far) {
 
 export function makeCar({ color, accent, helmet = '#ffffff', number = 1, compound = 'medium', model = 'f1', livery = null }) {
   const M = MODEL || buildModel();
-  if (model === 'miata' || model === 'bus' || model === 'classic60' || model === 'turbo80') { const car = makeSpecialCar(model, { color, accent, helmet, number, compound }); if (livery && model === 'miata') applyLivery(car.mats.body, livery.p, livery.c2 || accent, livery.c3 || '#ffffff'); return fitCockpit(car, model, helmet); }
-  if (model === 'gt3' || model === 'hyper' || model === 'rally') { const car = makeClosedCar(model, { color, accent, helmet, number, compound }); if (livery) applyLivery(car.mats.body, livery.p, livery.c2 || accent, livery.c3 || '#ffffff'); addInterior(car.group, model); return fitCockpit(car, model, helmet); }
+  if (model === 'miata' || model === 'bus' || model === 'classic60' || model === 'turbo80' || model === 'kart') { const car = makeSpecialCar(model, { color, accent, helmet, number, compound }); if (livery && model === 'miata') applyLivery(car.mats.body, livery.p, livery.c2 || accent, livery.c3 || '#ffffff'); return fitCockpit(car, model, helmet); }
+  if (model === 'gt3' || model === 'hyper' || model === 'rally' || model === 'cup') { const car = makeClosedCar(model, { color, accent, helmet, number, compound }); if (livery) applyLivery(car.mats.body, livery.p, livery.c2 || accent, livery.c3 || '#ffffff'); addInterior(car.group, model); return fitCockpit(car, model, helmet); }
   const g = new THREE.Group();
   const mats = {
     body: new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 }),
@@ -417,6 +417,14 @@ const CLOSED = {
     roof: [[-1.64, 0.67, 0.035, 1.44, 4], [-0.25, 0.69, 0.035, 1.455, 4], [0.32, 0.65, 0.03, 1.42, 4]],
     axF: 1.3, axR: -1.25, track: 0.82, helmet: [0.32, 1.12, -0.35], wing: { y: 1.4, z: -1.92, w: 1.78 }, num: [0.935, 0.78, 0.1], rally: true,
   },
+  // VIP Flat-Six Supercup: a 911-style rear-engined coupe, wide rear hips, fastback roof sloping to the tail, round headlamps
+  cup: {
+    body: [[-2.25, 0.8, 0.22, 0.66, 4], [-2.12, 0.95, 0.3, 0.68, 6], [-1.6, 0.99, 0.34, 0.7, 8], [-1.0, 0.96, 0.32, 0.68, 8], [-0.2, 0.9, 0.3, 0.64, 8],
+      [0.6, 0.88, 0.28, 0.6, 8], [1.3, 0.9, 0.24, 0.56, 7], [1.85, 0.88, 0.18, 0.5, 6], [2.15, 0.8, 0.12, 0.45, 4], [2.27, 0.68, 0.07, 0.42, 3]],
+    glass: [[-1.55, 0.5, 0.04, 1.0, 3], [-1.2, 0.6, 0.18, 1.03, 3.5], [-0.6, 0.66, 0.29, 1.0, 3.5], [0.2, 0.68, 0.3, 0.98, 3.5], [0.7, 0.6, 0.18, 0.95, 3], [1.0, 0.5, 0.04, 0.94, 2.5]],
+    roof: [[-0.85, 0.6, 0.03, 1.272, 4], [0.1, 0.62, 0.03, 1.272, 4], [0.5, 0.58, 0.03, 1.25, 4]],
+    axF: 1.25, axR: -1.3, track: 0.8, helmet: [0.3, 1.0, -0.25], wing: { y: 1.25, z: -1.98, w: 1.8 }, num: [0.97, 0.64, -0.2],
+  },
   hyper: {
     body: [[-2.58, 0.88, 0.15, 0.56, 5], [-2.3, 0.98, 0.21, 0.56, 7], [-1.75, 0.98, 0.23, 0.56, 8], [-1.0, 0.9, 0.2, 0.52, 8], [0, 0.86, 0.19, 0.5, 8],
       [0.9, 0.88, 0.18, 0.49, 8], [1.55, 0.9, 0.17, 0.47, 7], [2.1, 0.86, 0.13, 0.43, 6], [2.45, 0.8, 0.09, 0.38, 4], [2.62, 0.68, 0.05, 0.34, 3]],
@@ -432,6 +440,7 @@ const HEAD_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf
 const TAIL_MAT = new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff1a1a, emissiveIntensity: 2.4 });
 const PLATE_MAT = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.6 });
 const MIRROR_MAT = new THREE.MeshStandardMaterial({ color: 0x9fb4c8, roughness: 0.05, metalness: 1 });
+const RALLY_GLASS = new THREE.MeshPhysicalMaterial({ color: 0x1a2430, roughness: 0.05, metalness: 0.2, clearcoat: 1, transparent: true, opacity: 0.42, depthWrite: false });   // lighter tint: you can see the crew inside
 function closedGeo(kind) {
   if (CLOSED_GEO[kind]) return CLOSED_GEO[kind];
   const C = CLOSED[kind], box = (w, h, d, x, y, z, ry = 0, rx = 0) => new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateY(ry).translate(x, y, z);
@@ -441,9 +450,10 @@ function closedGeo(kind) {
       box(0.04, W.y - 0.82, 0.1, 0.42, (W.y + 0.82) / 2, W.z + 0.08), box(0.04, W.y - 0.82, 0.1, -0.42, (W.y + 0.82) / 2, W.z + 0.08)]),
     splitter: box(1.7, 0.025, 0.2, 0, 0.2, C.body[C.body.length - 1][0] - 0.22),
     sill: mergeGeometries([box(0.05, 0.12, 2.1, 0.975, 0.42, 0.05), box(0.05, 0.12, 2.1, -0.975, 0.42, 0.05)]),
-    heads: kind !== 'hyper' ? mergeGeometries([box(0.36, 0.07, 0.06, 0.6, kind === 'rally' ? 0.74 : 0.66, C.body[C.body.length - 1][0] - 0.17, 0.35), box(0.36, 0.07, 0.06, -0.6, kind === 'rally' ? 0.74 : 0.66, C.body[C.body.length - 1][0] - 0.17, -0.35)])
+    heads: kind === 'cup' ? mergeGeometries([0.62, -0.62].map(x => new THREE.CylinderGeometry(0.11, 0.11, 0.05, 20).rotateX(Math.PI / 2 - 0.35).translate(x, 0.7, 1.92)))
+      : kind !== 'hyper' ? mergeGeometries([box(0.36, 0.07, 0.06, 0.6, kind === 'rally' ? 0.74 : 0.66, C.body[C.body.length - 1][0] - 0.17, 0.35), box(0.36, 0.07, 0.06, -0.6, kind === 'rally' ? 0.74 : 0.66, C.body[C.body.length - 1][0] - 0.17, -0.35)])
       : mergeGeometries([box(0.05, 0.04, 0.5, 0.74, 0.74, 2.12, 0.55), box(0.05, 0.04, 0.5, -0.74, 0.74, 2.12, -0.55), box(0.05, 0.04, 0.3, 0.6, 0.7, 2.3, 1.1), box(0.05, 0.04, 0.3, -0.6, 0.7, 2.3, -1.1)]),
-    tails: kind !== 'hyper' ? mergeGeometries([box(0.5, 0.06, 0.04, 0.55, kind === 'rally' ? 0.95 : 0.86, C.body[0][0] + 0.03), box(0.5, 0.06, 0.04, -0.55, kind === 'rally' ? 0.95 : 0.86, C.body[0][0] + 0.03)]) : box(1.72, 0.035, 0.03, 0, 0.84, -2.56),
+    tails: kind === 'cup' ? box(1.62, 0.045, 0.03, 0, 0.84, C.body[0][0] + 0.05) : kind !== 'hyper' ? mergeGeometries([box(0.5, 0.06, 0.04, 0.55, kind === 'rally' ? 0.95 : 0.86, C.body[0][0] + 0.03), box(0.5, 0.06, 0.04, -0.55, kind === 'rally' ? 0.95 : 0.86, C.body[0][0] + 0.03)]) : box(1.72, 0.035, 0.03, 0, 0.84, -2.56),
     fin: C.fin ? box(0.03, 0.32, 1.55, 0, 0.98, -1.55) : null,
   };
   const f = C.body[C.body.length - 1][0], r = C.body[0][0], cyl = (rt, rb, h, x, y, z) => new THREE.CylinderGeometry(rt, rb, h, 14).rotateX(Math.PI / 2).translate(x, y, z);
@@ -455,7 +465,7 @@ function closedGeo(kind) {
   gw.dark = mergeGeometries([
     box(kind !== 'hyper' ? 1.0 : 0.7, 0.13, 0.06, 0, kind === 'rally' ? 0.46 : 0.36, f - 0.02),                                   // front grille / intake
     box(0.36, 0.09, 0.05, 0.62, 0.34, f - 0.06), box(0.36, 0.09, 0.05, -0.62, 0.34, f - 0.06),        // brake ducts
-    box(0.32, 0.015, 0.36, 0.33, kind === 'rally' ? 0.955 : kind === 'gt3' ? 0.86 : 0.67, 1.3, 0, -0.18), box(0.32, 0.015, 0.36, -0.33, kind === 'rally' ? 0.955 : kind === 'gt3' ? 0.86 : 0.67, 1.3, 0, -0.18), // bonnet vents
+    ...(kind === 'cup' ? [box(0.9, 0.015, 0.34, 0, 0.9, -1.85, 0, 0.3)] : [box(0.32, 0.015, 0.36, 0.33, kind === 'rally' ? 0.955 : kind === 'gt3' ? 0.86 : 0.67, 1.3, 0, -0.18), box(0.32, 0.015, 0.36, -0.33, kind === 'rally' ? 0.955 : kind === 'gt3' ? 0.86 : 0.67, 1.3, 0, -0.18)]), // bonnet vents
     box(1.5, 0.12, 0.34, 0, 0.27, r + 0.12),                                                           // diffuser
     ...[-0.5, -0.17, 0.17, 0.5].map(x => box(0.02, 0.16, 0.36, x, 0.3, r + 0.14)),
     box(0.06, 0.2, 0.7, 0.955, 0.6, -0.95), box(0.06, 0.2, 0.7, -0.955, 0.6, -0.95),                  // side intakes
@@ -463,10 +473,10 @@ function closedGeo(kind) {
     ...(kind === 'rally' ? [box(0.3, 0.1, 0.4, 0, 1.5, 0.05, 0, 0.08),                                // roof scoop
       ...[[C.axF, 1], [C.axF, -1], [C.axR, 1], [C.axR, -1]].map(([z, sx]) => box(0.42, 0.34, 0.012, sx * 0.84, 0.24, z - 0.45))] : []), // mud flaps
   ]);
-  const mz = kind === 'rally' ? 0.8 : kind === 'gt3' ? 0.72 : 0.95, mx = kind === 'rally' ? 0.84 : kind === 'gt3' ? 0.86 : 0.76, my = kind === 'rally' ? 1.13 : kind === 'gt3' ? 1.04 : 0.84;
+  const gtl = kind === 'gt3' || kind === 'cup', mz = kind === 'rally' ? 0.8 : gtl ? 0.72 : 0.95, mx = kind === 'rally' ? 0.84 : gtl ? 0.86 : 0.76, my = kind === 'rally' ? 1.13 : gtl ? 1.04 : 0.84;
   gw.mirrors = mergeGeometries([box(0.16, 0.09, 0.06, mx + 0.08, my, mz), box(0.16, 0.09, 0.06, -mx - 0.08, my, mz), box(0.12, 0.025, 0.04, mx, my - 0.04, mz + 0.02), box(0.12, 0.025, 0.04, -mx, my - 0.04, mz + 0.02)]);
   gw.mirrorGlass = mergeGeometries([new THREE.PlaneGeometry(0.13, 0.065).rotateY(Math.PI).translate(mx + 0.08, my, mz - 0.032), new THREE.PlaneGeometry(0.13, 0.065).rotateY(Math.PI).translate(-mx - 0.08, my, mz - 0.032)]);
-  gw.exhaust = kind !== 'hyper' ? mergeGeometries([cyl(0.045, 0.045, 0.2, 0.42, 0.34, r + 0.04), cyl(0.045, 0.045, 0.2, -0.42, 0.34, r + 0.04)]) : cyl(0.05, 0.05, 0.2, 0, 0.62, r + 0.1);
+  gw.exhaust = kind === 'cup' ? mergeGeometries([cyl(0.05, 0.05, 0.2, 0.09, 0.4, r + 0.04), cyl(0.05, 0.05, 0.2, -0.09, 0.4, r + 0.04)]) : kind !== 'hyper' ? mergeGeometries([cyl(0.045, 0.045, 0.2, 0.42, 0.34, r + 0.04), cyl(0.045, 0.045, 0.2, -0.42, 0.34, r + 0.04)]) : cyl(0.05, 0.05, 0.2, 0, 0.62, r + 0.1);
   return (CLOSED_GEO[kind] = gw);
 }
 function makeClosedCar(kind, { color, accent, helmet, number, compound }) {
@@ -478,7 +488,7 @@ function makeClosedCar(kind, { color, accent, helmet, number, compound }) {
   };
   const shadow = new THREE.Mesh(SHADOW, SHADOW_MAT); shadow.position.y = 0.025; shadow.scale.set(1, 1, 0.9); shadow.renderOrder = 1; g.add(shadow);
   const fwing = new THREE.Group(), rwing = new THREE.Group(); g.add(fwing, rwing);
-  g.add(new THREE.Mesh(G.body, mats.body), new THREE.Mesh(G.glass, GLASS_MAT), new THREE.Mesh(G.roof, mats.body), new THREE.Mesh(G.sill, mats.acc),
+  g.add(new THREE.Mesh(G.body, mats.body), new THREE.Mesh(G.glass, C.rally ? RALLY_GLASS : GLASS_MAT), new THREE.Mesh(G.roof, mats.body), new THREE.Mesh(G.sill, mats.acc),
     new THREE.Mesh(G.heads, HEAD_MAT), new THREE.Mesh(G.tails, TAIL_MAT));
   if (G.fin) g.add(new THREE.Mesh(G.fin, mats.body));
   g.add(new THREE.Mesh(G.flares, mats.body), new THREE.Mesh(G.dark, DARK), new THREE.Mesh(G.mirrors, mats.body), new THREE.Mesh(G.mirrorGlass, MIRROR_MAT), new THREE.Mesh(G.exhaust, METAL));
@@ -493,6 +503,15 @@ function makeClosedCar(kind, { color, accent, helmet, number, compound }) {
   const helmetMesh = new THREE.Group(); helmetMesh.position.set(...C.helmet);
   helmetMesh.add(new THREE.Mesh(HELMET, new THREE.MeshPhysicalMaterial({ color: helmet, roughness: 0.2, metalness: 0.3, clearcoat: 1 })), new THREE.Mesh(VISOR, VISOR_MAT));
   g.add(helmetMesh);
+  if (C.rally) {
+    // the co-driver in the passenger seat, pace-note book on their lap (stays visible from the driver's seat)
+    const co = new THREE.Group(); co.position.set(-C.helmet[0] - 0.04, C.helmet[1] - 0.02, C.helmet[2] + 0.16); g.add(co);
+    co.add(new THREE.Mesh(HELMET, new THREE.MeshPhysicalMaterial({ color: accent, roughness: 0.2, metalness: 0.3, clearcoat: 1 })), new THREE.Mesh(VISOR, VISOR_MAT));
+    const suit = new THREE.MeshStandardMaterial({ color: 0x23252b, roughness: 0.8 });
+    const torso = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.36, 0.24, 2, 0.06), suit); torso.position.set(0, -0.33, -0.02); co.add(torso);
+    const book = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.015, 0.15), PLATE_MAT); book.position.set(0, -0.42, 0.24); book.rotation.x = -0.6; co.add(book);
+    for (const sx of [1, -1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.32, 8), suit); arm.position.set(sx * 0.15, -0.42, 0.14); arm.rotation.x = 1.1; co.add(arm); }
+  }
   const wheels = [], stripes = [];
   for (const [front, sx] of [[true, 1], [true, -1], [false, 1], [false, -1]]) {
     const Wg = front ? M.front : M.rear;
@@ -516,6 +535,8 @@ const SPECIAL = {
   // VIP classics: a 1960s cigar-shaped car (skinny tyres, no wings) and a 1980s turbo car (wedge, fat rears, huge rear wing)
   classic60: { axF: 1.18, axR: -1.12, track: 0.6, ws: 0.92, wx: [0.72, 0.85], wsR: 1.0, helmet: [0, 0.9, -0.22], num: [0.33, 0.47, 0.75], open: true },
   turbo80: { axF: 1.6, axR: -1.28, track: 0.7, ws: 0.95, wx: [1.1, 1.55], wsR: 1.12, helmet: [0, 0.8, 0.12], num: [0.84, 0.42, -0.4], open: true },
+  // VIP go-kart (built a bit bigger than life so it reads on a full-size track): tiny wheels, no bodywork, driver sat up in the open
+  kart: { axF: 0.74, axR: -0.7, track: 0.6, ws: 0.5, wx: [1.0, 1.55], wsR: 1.06, helmet: [0, 1.0, -0.32], num: [0.69, 0.2, -0.02], open: true },
 };
 function makeSpecialCar(kind, { color, accent, helmet, number, compound }) {
   const C = SPECIAL[kind], M = MODEL, g = new THREE.Group();
@@ -525,7 +546,32 @@ function makeSpecialCar(kind, { color, accent, helmet, number, compound }) {
   const fwing = new THREE.Group(), rwing = new THREE.Group(); g.add(fwing, rwing);
   const metalM = new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.3, metalness: 0.9 });
   const rod = (a, b, r = 0.018, m = DARK) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 8), m); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); o.castShadow = true; g.add(o); return o; };
-  if (kind === 'classic60') {
+  if (kind === 'kart') {
+    shadow.scale.set(0.6, 1, 0.55);
+    for (const sx of [1, -1]) { rod([sx * 0.24, 0.09, 0.95], [sx * 0.3, 0.09, -0.85], 0.02, metalM); rod([sx * 0.3, 0.09, -0.85], [sx * 0.62, 0.11, -0.7], 0.02, metalM); rod([sx * 0.24, 0.09, 0.95], [sx * 0.62, 0.12, 0.74], 0.02, metalM); }   // tube chassis
+    rod([-0.3, 0.1, -0.7], [0.3, 0.1, -0.7], 0.022, metalM); rod([-0.62, 0.17, -0.7], [0.62, 0.17, -0.7], 0.025, metalM);   // rear axle
+    g.add(box(0.5, 0.02, 1.35, DARK, 0, 0.08, 0.15));                                        // floor tray
+    g.add(box(0.48, 0.12, 0.3, mats.body, 0, 0.15, 1.12), box(1.05, 0.1, 0.16, mats.body, 0, 0.14, 1.26));   // nose cone
+    const plate = box(0.46, 0.3, 0.03, mats.acc, 0, 0.36, 0.86, -0.45); g.add(plate);       // front number panel
+    for (const sx of [1, -1]) { g.add(box(0.16, 0.15, 0.78, mats.body, sx * 0.6, 0.17, -0.02)); g.add(box(0.17, 0.03, 0.8, mats.acc, sx * 0.6, 0.255, -0.02)); }   // side pods
+    g.add(box(1.3, 0.1, 0.12, mats.acc, 0, 0.17, -1.12));                                    // rear bumper
+    g.add(box(0.2, 0.26, 0.28, metalM, 0.36, 0.3, -0.5), box(0.1, 0.12, 0.3, DARK, 0.36, 0.48, -0.5));   // 125cc engine
+    rod([0.46, 0.3, -0.45], [0.55, 0.35, -0.95], 0.035, metalM);                             // exhaust
+    rod([0, 0.14, 0.72], [0, 0.48, 0.3], 0.016, metalM);                                     // steering column
+    g.add(box(0.42, 0.4, 0.06, DARK, 0, 0.36, -0.52, 0.3), box(0.42, 0.06, 0.3, DARK, 0, 0.14, -0.38));   // seat
+    // the driver: race suit, sitting upright with legs out front (hidden from the cockpit camera)
+    const suit = new THREE.MeshPhysicalMaterial({ color: accent, roughness: 0.6, clearcoat: 0.3 });
+    var shoulders = new THREE.Group(); g.add(shoulders);
+    const limb = (a, b, r) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), o = new THREE.Mesh(new THREE.CapsuleGeometry(r, A.distanceTo(B), 4, 8), suit); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); shoulders.add(o); };
+    const torso = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.52, 0.24, 2, 0.08), suit); torso.position.set(0, 0.56, -0.4); torso.rotation.x = -0.22; shoulders.add(torso);
+    for (const sx of [1, -1]) {
+      limb([sx * 0.11, 0.26, -0.35], [sx * 0.13, 0.3, 0.12], 0.075);    // thigh
+      limb([sx * 0.13, 0.3, 0.12], [sx * 0.14, 0.18, 0.62], 0.06);      // shin to the pedals
+      limb([sx * 0.2, 0.74, -0.42], [sx * 0.19, 0.56, -0.08], 0.05);    // upper arm
+      limb([sx * 0.19, 0.56, -0.08], [sx * 0.13, 0.52, 0.24], 0.045);   // forearm to the wheel
+    }
+    const kw = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.018, 8, 24), DARK); kw.position.set(0, 0.5, 0.28); kw.rotation.x = -0.55; shoulders.add(kw);   // steering wheel
+  } else if (kind === 'classic60') {
     shadow.scale.set(0.7, 1, 0.85);
     // the cigar: one long rounded tube, an oval nose intake, a tiny wrap-round screen and the driver sitting up in the open
     g.add(new THREE.Mesh(loft([[2.08, 0.08, 0.09, 0.4, 2.2], [1.9, 0.2, 0.2, 0.41, 2.2], [1.4, 0.29, 0.27, 0.43, 2.4], [0.6, 0.33, 0.3, 0.45, 2.6], [-0.3, 0.34, 0.3, 0.46, 2.6], [-1.1, 0.31, 0.27, 0.45, 2.4], [-1.75, 0.22, 0.2, 0.44, 2.2], [-2.05, 0.1, 0.1, 0.44, 2]], 32), mats.body));
@@ -583,8 +629,8 @@ function makeSpecialCar(kind, { color, accent, helmet, number, compound }) {
   // side numbers on white roundels (the bus shows its route number)
   const tex = numberTex(number, '#111111', 'rgba(255,255,255,0)'), nmat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
   for (const sx of [1, -1]) {
-    const pl = new THREE.Mesh(new THREE.CircleGeometry(kind === 'bus' ? 0.32 : C.open ? 0.15 : 0.19, 24), PLATE_MAT); pl.position.set(sx * C.num[0], C.num[1], C.num[2]); pl.rotation.y = sx * Math.PI / 2; g.add(pl);
-    const n = new THREE.Mesh(NUM_FIN, nmat); n.scale.setScalar(kind === 'bus' ? 1.5 : C.open ? 0.65 : 0.85); n.position.set(sx * (C.num[0] + 0.004), C.num[1], C.num[2]); n.rotation.y = sx * Math.PI / 2; g.add(n);
+    const pl = new THREE.Mesh(new THREE.CircleGeometry(kind === 'bus' ? 0.32 : kind === 'kart' ? 0.12 : C.open ? 0.15 : 0.19, 24), PLATE_MAT); pl.position.set(sx * C.num[0], C.num[1], C.num[2]); pl.rotation.y = sx * Math.PI / 2; g.add(pl);
+    const n = new THREE.Mesh(NUM_FIN, nmat); n.scale.setScalar(kind === 'bus' ? 1.5 : kind === 'kart' ? 0.55 : C.open ? 0.65 : 0.85); n.position.set(sx * (C.num[0] + 0.004), C.num[1], C.num[2]); n.rotation.y = sx * Math.PI / 2; g.add(n);
   }
   const helmetMesh = new THREE.Group(); helmetMesh.position.set(...C.helmet);
   helmetMesh.add(new THREE.Mesh(HELMET, new THREE.MeshPhysicalMaterial({ color: helmet, roughness: 0.2, metalness: 0.3, clearcoat: 1 })), new THREE.Mesh(VISOR, VISOR_MAT));
@@ -659,19 +705,19 @@ export function updateDash(car, { gear, kmh, rpm, frac, lap, pos, delta }) {
 }
 /* replace a car's simple wheel with the detailed one, placed for its cockpit */
 function fitCockpit(car, kind, glove) {
-  const W = buildWheel(kind === 'gt3' || kind === 'hyper' || kind === 'rally' || kind === 'miata' || kind === 'bus', glove);
-  const P = { f1: { wheel: [0, 0.8, 0.4, -0.5], eye: [0, 1.06, 0.0] }, classic60: { wheel: [0, 0.8, 0.2, -0.75], eye: [0, 1.02, -0.3], scale: 0.85 }, turbo80: { wheel: [0, 0.7, 0.44, -0.55], eye: [0, 0.93, 0.06] }, gt3: { wheel: [0.32, 0.99, 0.3, -0.32], eye: [0.32, 1.14, -0.1], scale: 0.72 }, hyper: { wheel: [0, 0.78, 0.36, -0.34], eye: [0, 0.98, 0.02], scale: 0.72 }, rally: { wheel: [0.32, 1.11, 0.22, -0.32], eye: [0.32, 1.28, -0.2], scale: 0.72 }, miata: { wheel: [0.3, 0.92, -0.05, -0.35], eye: [0.3, 1.08, -0.42], scale: 0.62 }, bus: { wheel: [-0.72, 1.55, 4.55, -1.0], eye: [-0.72, 2.05, 4.1], scale: 1.25 } }[kind === 'indy' ? 'f1' : kind] || { wheel: [0, 0.8, 0.4, -0.5], eye: [0, 1.06, 0.0] };
+  const W = buildWheel(kind === 'gt3' || kind === 'hyper' || kind === 'rally' || kind === 'miata' || kind === 'bus' || kind === 'cup' || kind === 'kart', glove);
+  const P = { f1: { wheel: [0, 0.8, 0.4, -0.5], eye: [0, 1.06, 0.0] }, classic60: { wheel: [0, 0.8, 0.2, -0.75], eye: [0, 1.02, -0.3], scale: 0.85 }, turbo80: { wheel: [0, 0.7, 0.44, -0.55], eye: [0, 0.93, 0.06] }, gt3: { wheel: [0.32, 0.99, 0.3, -0.32], eye: [0.32, 1.14, -0.1], scale: 0.72 }, cup: { wheel: [0.3, 0.99, 0.3, -0.32], eye: [0.3, 1.14, -0.1], scale: 0.72 }, kart: { wheel: [0, 0.5, 0.26, -1.0], eye: [0, 1.02, -0.26], scale: 0.7 }, hyper: { wheel: [0, 0.78, 0.36, -0.34], eye: [0, 0.98, 0.02], scale: 0.72 }, rally: { wheel: [0.32, 1.11, 0.22, -0.32], eye: [0.32, 1.28, -0.2], scale: 0.72 }, miata: { wheel: [0.3, 0.92, -0.05, -0.35], eye: [0.3, 1.08, -0.42], scale: 0.62 }, bus: { wheel: [-0.72, 1.55, 4.55, -1.0], eye: [-0.72, 2.05, 4.1], scale: 1.25 } }[kind === 'indy' ? 'f1' : kind] || { wheel: [0, 0.8, 0.4, -0.5], eye: [0, 1.06, 0.0] };
   const st = car.steering; st.clear(); st.position.set(P.wheel[0], P.wheel[1], P.wheel[2]); st.rotation.set(P.wheel[3], 0, 0); st.add(W.group); if (P.scale) W.group.scale.setScalar(P.scale); st.visible = false;
   car.dash = W; car.eye = P.eye;
   // T-cam mount: above the airbox on single-seaters; at the front of the roof, over the windscreen, on closed cars
-  car.tcam = { gt3: [0, 1.5, 0.5, 1.05], hyper: [0, 1.32, 0.78, 0.92], rally: [0, 1.64, 0.35, 1.0], miata: [0, 1.38, -0.95, 1.0], bus: [0, 4.6, 3.6, 1.0] }[kind] || [0, 1.36, -0.5, 0.8];
+  car.tcam = { gt3: [0, 1.5, 0.5, 1.05], cup: [0, 1.48, 0.45, 1.05], kart: [0, 1.3, -0.62, 0.7], hyper: [0, 1.32, 0.78, 0.92], rally: [0, 1.64, 0.35, 1.0], miata: [0, 1.38, -0.95, 1.0], bus: [0, 4.6, 3.6, 1.0] }[kind] || [0, 1.36, -0.5, 0.8];
   return car;
 }
 /* closed cars: dashboard, A-pillars, roof header, rear-view mirror, so the cockpit view looks out of a cabin */
 function addInterior(g, kind) {
   const dashM = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.85 }), I = new THREE.Group();
   const pillar = (a, b, r) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 8), dashM); m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); I.add(m); };
-  if (kind === 'gt3' || kind === 'rally') {
+  if (kind === 'gt3' || kind === 'rally' || kind === 'cup') {
     if (kind === 'rally') I.position.set(0, 0.12, -0.08);
     const dash = new THREE.Mesh(new RoundedBoxGeometry(1.32, 0.16, 0.42, 3, 0.04), dashM); dash.position.set(0, 0.92, 0.66); I.add(dash);
     const hood = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.07, 0.2, 2, 0.03), dashM); hood.position.set(0.32, 1.02, 0.5); I.add(hood);
@@ -694,7 +740,7 @@ function addInterior(g, kind) {
    second. Single-seaters: two side mirrors; GT3: rear-view mirror plus door mirrors; Hypercar: a rear-camera
    screen on the dash, as the real cars have. uv halves: the left mirror shows the left side and so on. */
 export function addLiveMirrors(car, tex) {
-  if (car.closed === 'miata' || car.closed === 'bus') return;
+  if (car.closed === 'miata' || car.closed === 'bus' || car.closed === 'kart') return;
   const g = car.group, kind = car.closed || 'open', mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide });
   const plane = (w, h, u0, u1, x, y, z, ry = Math.PI, rx = 0) => {
     const geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv;
@@ -708,7 +754,7 @@ export function addLiveMirrors(car, tex) {
       const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 8), CARBON); st.position.set(sx * 0.45, 0.83, 0.72); st.rotation.z = sx * 0.3; g.add(st);
       plane(0.25, 0.09, sx > 0 ? 0 : 0.5, sx > 0 ? 0.5 : 1, sx * 0.48, 0.93, 0.692, Math.PI - sx * 0.3);
     }
-  } else if (kind === 'gt3' || kind === 'rally') {
+  } else if (kind === 'gt3' || kind === 'rally' || kind === 'cup') {
     const ry = kind === 'rally' ? 0.12 : 0, rz = kind === 'rally' ? -0.08 : 0;
     plane(0.22, 0.05, 0.2, 0.8, 0, 1.19 + ry, 0.387 + rz);
     if (kind === 'rally') { plane(0.13, 0.065, 0, 0.45, 0.92, 1.13, 0.767, Math.PI - 0.25); plane(0.13, 0.065, 0.55, 1, -0.92, 1.13, 0.767, Math.PI + 0.25); }
