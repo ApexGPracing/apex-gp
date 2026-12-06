@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29a';
-import { World } from './world.js?v=room29a';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29a';
-import { Sound } from './audio.js?v=room29a';
-import { Particles, Skids, Fireworks } from './fx.js?v=room29a';
-import { Weather } from './weather.js?v=room29a';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29a';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29a';
-import { Net, newCode, loadTurn } from './net.js?v=room29a';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29a';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29a';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29a';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29b';
+import { World } from './world.js?v=room29b';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29b';
+import { Sound } from './audio.js?v=room29b';
+import { Particles, Skids, Fireworks } from './fx.js?v=room29b';
+import { Weather } from './weather.js?v=room29b';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29b';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29b';
+import { Net, newCode, loadTurn } from './net.js?v=room29b';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29b';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29b';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29b';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -1199,14 +1199,16 @@ function aiInput(c, dt, Tr) {
   if (pathHere !== null) for (let k = 0; k <= 12; k += 3) { const kp = Math.abs(pitPathK(c, (c.idx + k) % N, Tr)); if (kp > 1e-3) target = Math.min(target, Math.sqrt(17 * (c.gripNow || 1) / kp)); }
   // going over the limit only pays in slow corners; in fast sweepers the best AI drive exactly on it
   const pace = c.pace > 1 ? 1 + (c.pace - 1) * clamp((72 - target) / 30, 0, 1) : c.pace;
-  target = Math.min(target * pace * Math.sqrt(Math.min(1.04, c.gripTD || 1) * (c.boost || 1)) * (c.yieldT > 0 ? 0.9 : 1), follow);
+  // worn tyres hurt the AI as much as they hurt you: corner speed drops with the lost grip, and past the cliff (100% worn) it falls away fast
+  const wornT = c.tyre ? c.tyre.wear : 0, cliff = Math.max(0, wornT - 0.95);
+  target = Math.min(target * pace * Math.pow(Math.min(1.04, c.gripTD || 1), 0.8) * Math.sqrt(c.boost || 1) * (1 - Math.min(0.12, cliff * 0.35)) * (c.yieldT > 0 ? 0.9 : 1), follow);
   // aggressive drivers brake later when they are attacking
   if (c.attackT > 0 && clearRun) target *= 1 + 0.012 * per.agg;
   if (racing() && c.maxDone < 0 && game.raceTime < 40 && !clearRun) target *= 0.96;
   if (oval && !clearRun) target *= 0.975; // a little margin into oval turns, where everyone is close together
   // mistakes: lock-ups and running wide, more likely in the wet and under pressure
   if (racing() && !game.flag && c.mistT <= -4 && c.v > 30 && c.v > target + 4) {
-    const rate = (1 - per.cons) * 0.008 * (weather.wetAt(c.idx) > 0.3 ? 2.5 : 1) * (pressure ? 1.8 : 1);
+    const rate = (1 - per.cons) * 0.008 * (weather.wetAt(c.idx) > 0.3 ? 2.5 : 1) * (pressure ? 1.8 : 1) * (1 + 4 * Math.max(0, (c.tyre ? c.tyre.wear : 0) - 0.75));   // worn tyres: more lock-ups and running wide
     if (Math.random() < rate * dt) {
       c.mistT = 1.1; c.lockFx = 0.45;
       const p = game.player;
@@ -2517,9 +2519,23 @@ function update(dt) {
 
 /* road height and grade under a car, interpolated between the 2 m track samples so slopes are smooth
    (using the nearest sample alone made the car step up and down on every hill) */
+function segF(Tr, i, qx, qz) {
+  const j = (i + 1) % Tr.N, ax = Tr.px[i], az = Tr.pz[i], dx = Tr.px[j] - ax, dz = Tr.pz[j] - az;
+  const n0x = Tr.nx[i], n0z = Tr.nz[i], dnx = Tr.nx[j] - n0x, dnz = Tr.nz[j] - n0z;
+  let f = ((qx - ax) * dx + (qz - az) * dz) / (dx * dx + dz * dz || 1);
+  for (let k = 0; k < 3; k++) {   // Newton: the car lies on the blended cross-section line at f
+    const lx = qx - ax - dx * f, lz = qz - az - dz * f, Nx = n0x + dnx * f, Nz = n0z + dnz * f;
+    const gf = lx * Nz - lz * Nx, dg = -dx * Nz + lx * dnz + dz * Nx - lz * dnx;
+    if (Math.abs(dg) < 1e-9) break; f -= gf / dg;
+  }
+  return f;
+}
 function surfAt(Tr, c) {
-  const i = c.idx, N = Tr.N, f = ((c.x - Tr.px[i]) * Tr.tx[i] + (c.z - Tr.pz[i]) * Tr.tz[i]) / DS;
-  const j = f >= 0 ? (i + 1) % N : (i - 1 + N) % N, a = Math.min(1, Math.abs(f));
+  // where the car is between two track samples, measured along lines that blend smoothly from one sample's
+  // cross-section to the next, so the height is continuous even far off the centreline in a tight corner
+  const N = Tr.N; let i = c.idx, f = segF(Tr, i, c.x, c.z);
+  for (let k = 0; k < 4 && (f >= 1 || f < 0); k++) { i = f >= 1 ? (i + 1) % N : (i - 1 + N) % N; f = segF(Tr, i, c.x, c.z); }
+  const j = (i + 1) % N, a = clamp(f, 0, 1);
   return { h: bankH(Tr, i, c.lat) * (1 - a) + bankH(Tr, j, c.lat) * a, g: (Tr.grade[i] || 0) * (1 - a) + (Tr.grade[j] || 0) * a };
 }
 function updateCarVisuals(dt) {
@@ -2543,10 +2559,15 @@ function updateCarVisuals(dt) {
     c.group.rotation.x += (tgtPitch - c.group.rotation.x) * Math.min(1, dt * 6);
     c.roll = (c.roll || 0) + (tgtRoll - (c.roll || 0)) * Math.min(1, dt * 6); c.group.rotation.z = c.roll;
     const Tb = game.T, bh = surf.h, inBank = Math.abs(c.lat) < W + KERB + 2 ? Math.atan(Tb.bank[c.idx]) : 0;
-    c.group.rotation.z += inBank;
+    c.bankVis = c.bankVis === undefined ? inBank : c.bankVis + (inBank - c.bankVis) * Math.min(1, dt * 8);   // ease on and off the banking
+    c.group.rotation.z += c.bankVis;
     // riding up over the kerb bump (and a little rattle across its stripes)
     const onKerb = c.surf === 1 ? kerbHeight(Math.abs(c.lat) - W) * 0.85 : 0;
-    c.group.position.y = bh + (c.lift || 0) + onKerb + ((c.surf === 1 && Math.abs(c.v) > 10) ? Math.sin(performance.now() * 0.08 + c.x) * 0.012 : (c.dmg.punct ? -0.05 : 0));
+    // suspension: the body follows the road height through a quick spring rather than jumping, so kerbs thump instead of teleporting the car (and the cockpit camera)
+    const rattle = (c.surf === 1 && Math.abs(c.v) > 10) ? Math.sin((game.raceTime || 0) * 80 + c.x) * 0.006 : (c.dmg.punct ? -0.05 : 0);
+    const yRoad = bh + (c.lift || 0);
+    c.susp = c.susp === undefined ? onKerb + rattle : c.susp + (onKerb + rattle - c.susp) * Math.min(1, dt * 22);
+    c.group.position.y = yRoad + c.susp;
     const sp = Math.abs(c.v);
     if (c.v < -0.5) { c.gear = -1; c.rpm = 4500 + sp * 400; }
     else {
@@ -2620,17 +2641,19 @@ function updateCamera(dt, time) {
     camera.position.copy(tmpV); camera.lookAt(tmpL); camera.fov = 50; camera.updateProjectionMatrix(); camPos.set(0, 0, 0); return;
   }
   const sp = Math.abs(c.v), shake = (c.surf === 1 ? 0.012 : 0.002) * Math.min(1, sp / 60);
-  const jx = (Math.random() - 0.5) * shake, jy = (Math.random() - 0.5) * shake;
+  // smooth vibration (a few mixed sine waves) rather than a new random offset every frame, which looked like glitching
+  const jx = (Math.sin(time * 37.1) + Math.sin(time * 23.7 + 1.3) * 0.6) * 0.32 * shake, jy = (Math.sin(time * 41.3 + 0.7) + Math.sin(time * 29.9 + 2.1) * 0.6) * 0.32 * shake;
+  c.lookSteer = (c.lookSteer || 0) + (c.steer - (c.lookSteer || 0)) * (1 - Math.exp(-dt * 5));   // the view turns smoothly into corners instead of snapping with every steering input
   if (game.camMode === 0) {
     const E = c.eye || [0, 0.92, 0.05];
     const latG = clamp((c.r || 0) * Math.abs(c.v) / 9.81, -4, 4), lonG = c.inp.brake ? 1 : c.inp.throttle && Math.abs(c.v) < 70 ? -0.4 : 0, kk = 1 - Math.exp(-dt * 6);
     c.headX = (c.headX || 0) + (clamp(-latG * 0.012, -0.045, 0.045) - (c.headX || 0)) * kk;
     c.headZ = (c.headZ || 0) + (lonG * 0.02 - (c.headZ || 0)) * kk;
-    g.localToWorld(tmpV.set(E[0] + jx + c.headX, E[1] + jy - Math.abs(c.headZ) * 0.4, E[2] + c.headZ)); g.localToWorld(tmpL.set(E[0] + c.steer * 0.6, E[1] - (c.dash && !c.closed ? 0.35 : -0.02), 14));
+    g.localToWorld(tmpV.set(E[0] + jx + c.headX, E[1] + jy - Math.abs(c.headZ) * 0.4, E[2] + c.headZ)); g.localToWorld(tmpL.set(E[0] + c.lookSteer * 0.6, E[1] - (c.dash && !c.closed ? 0.35 : -0.02), 14));
     camera.position.copy(tmpV); camera.lookAt(tmpL); camera.fov = c.closed ? 72 : 78;
   } else if (game.camMode === 3) {   // VIP helmet cam: from inside the helmet, rolling with the corners and shaking over kerbs
     const E = c.eye || [0, 0.92, 0.05], latG = clamp((c.r || 0) * Math.abs(c.v) / 9.81, -4, 4);
-    g.localToWorld(tmpV.set(E[0] + jx * 1.8, E[1] + 0.05 + jy * 1.8, E[2] - 0.1)); g.localToWorld(tmpL.set(E[0] + c.steer * 1.2, E[1] - 0.05, 14));
+    g.localToWorld(tmpV.set(E[0] + jx * 1.8, E[1] + 0.05 + jy * 1.8, E[2] - 0.1)); g.localToWorld(tmpL.set(E[0] + c.lookSteer * 1.2, E[1] - 0.05, 14));
     camera.position.copy(tmpV); camera.lookAt(tmpL); camera.rotateZ(clamp(latG * 0.025, -0.09, 0.09)); camera.fov = 62;
   } else if (game.camMode === 4) {   // VIP bumper cam: low on the nose
     const nz = c.closed === 'bus' ? 5.25 : c.closed ? 2.35 : 2.45;
@@ -3400,7 +3423,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=room29a');
+await loadCarModel('js/car.bin?v=room29b');
 initMenu();
 requestAnimationFrame(frame);
 
