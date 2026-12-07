@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29c';
-import { World } from './world.js?v=room29c';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29c';
-import { Sound } from './audio.js?v=room29c';
-import { Particles, Skids, Fireworks } from './fx.js?v=room29c';
-import { Weather } from './weather.js?v=room29c';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29c';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29c';
-import { Net, newCode, loadTurn } from './net.js?v=room29c';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29c';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29c';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29c';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29d';
+import { World } from './world.js?v=room29d';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29d';
+import { Sound } from './audio.js?v=room29d';
+import { Particles, Skids, Fireworks } from './fx.js?v=room29d';
+import { Weather } from './weather.js?v=room29d';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29d';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29d';
+import { Net, newCode, loadTurn } from './net.js?v=room29d';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29d';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29d';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29d';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -1142,15 +1142,16 @@ function aiInput(c, dt, Tr) {
       const want = clamp(o.lat + (c.lat >= o.lat ? 3.8 : -3.8), -(W - 1.2), W - 1.2);
       if (Math.abs(want - o.lat) >= 3) { c.laneTarget = want - Tr.race[c.idx]; c.blockT = Math.max(c.blockT, 0.8); }
     }
-    if (dp > 0 && dp < 10 + 10 * per.agg && Math.abs(o.lat - c.lat) < 2.6) {
-      if ((c.v > o.v - 0.5 && (clearRun || dp < 4)) || o.dnf) {
+    const crawl = o.dnf || o.v < Math.max(8, 0.45 * Tr.vprof[o.idx]) || Math.abs(o.spin || 0) > 0.3;   // stopped, spun or limping
+    if (dp > 0 && dp < (crawl ? 22 : 10 + 10 * per.agg) && Math.abs(o.lat - c.lat) < 2.6) {
+      if ((c.v > o.v - 0.5 && (clearRun || dp < 4)) || crawl) {
         const leftRoom = W - 1.4 - o.lat, rightRoom = o.lat + W - 1.4;
         c.laneTarget = clamp((leftRoom > rightRoom ? o.lat + 3.0 : o.lat - 3.0) - Tr.race[c.idx], -2 * W, 2 * W); c.blockT = 1.6;
-        if (!o.dnf) c.attackT = 1.2;
+        if (!crawl) c.attackT = 1.2;
       }
     }
     // car-following: in line with a car ahead, keep a speed-dependent gap (brake early, not into its gearbox)
-    if (dp > 0 && dp < (oval ? 24 : 16) && !o.dnf && Math.abs(o.lat - c.lat) < (oval ? 3.2 : 2.4)) {
+    if (dp > 0 && dp < (crawl ? 4 : oval ? 24 : 16) && !o.dnf && Math.abs(o.lat - c.lat) < (oval ? 3.2 : 2.4)) {   // a crawling car is driven round, only braked for when right on it
       const gap = dp * DS - 2.5, want = (oval ? 9 : 6) + o.v * (oval ? 0.16 : 0.12);
       follow = Math.min(follow, o.v + (gap - want) * 0.7);
     }
@@ -1217,7 +1218,7 @@ function aiInput(c, dt, Tr) {
   }
   if (c.mistT > 0) target *= 1.06;
   if (c.lockFx > 0) c.lockFx -= dt;
-  if (wide > 0) target = Math.min(target, c.v * (1 - Math.min(0.08, wide * 0.03)));
+  if (wide > 0) target = Math.min(target, Math.max(14, Tr.vprof[c.idx] * (1 - Math.min(0.35, wide * 0.05))));   // ran wide: ease off and rejoin, never brake to a standstill
   if (c.surf >= 3) target = Math.min(target, 35);
   if (c.dmg.punct) target = Math.min(target, 28);
   if (pitting) { const dl = ((P.entry + P.limIn - c.idx + N) % N) * DS; target = Math.min(target, Math.sqrt(21.5 * 21.5 + 2 * 16 * dl)); }
@@ -1372,6 +1373,13 @@ function addPenalty(c, secs, why) {
 function contactFault(hitter, victim, cs) {
   if (!racing() || !(hitter.isPlayer || victim.isPlayer) || game.raceTime - hitter.contactT < 3) return;
   hitter.contactT = game.raceTime;
+  // no penalty for running into a car that was stopped, crawling, spinning, pointing the wrong way or going backwards:
+  // that car caused the incident, not the one arriving at racing speed
+  const Tr = game.T, vexp = Tr && Tr.vprof ? Tr.vprof[victim.idx] : 60, facing = Tr ? Math.abs(angDiff(Math.atan2(Tr.tx[victim.idx], Tr.tz[victim.idx]), victim.h)) : 0;
+  if (victim.dnf || victim.v < Math.max(8, 0.45 * vexp) || Math.abs(victim.spin || 0) > 0.3 || Math.abs(victim.slip || 0) > 0.35 || facing > 0.9 || (victim.mistT || 0) > 0) {
+    if (hitter.isPlayer) radio('Contact with ' + victim.code + ': they were ' + (victim.v < 2 ? 'stopped' : 'off the pace') + ' on track. No action.', 'info', 4);
+    return;
+  }
   if (cs >= 11) addPenalty(hitter, 5, 'causing a collision');
   else if (hitter.isPlayer) radio('Careful, that contact with ' + victim.code + ' is being looked at.', 'warn');
 }
@@ -2964,11 +2972,16 @@ function showResults() {
   });
   $('resTable').innerHTML = html;
   if (game.mp && game.mp.oc) ocSubmitResults(rows);
-  $('champBox').classList.add('hidden');
+  $('champBox').classList.add('hidden'); $('champFullBtn').classList.add('hidden');
   $('rAgain').textContent = 'Race again';
   if (champ) {
     const s = game.season;
     rows.forEach(r => { s.pts[r.c.code] = (s.pts[r.c.code] || 0) + r.pts; });
+    // keep the whole season: every driver's finish and points at every round, and who drives for which team
+    s.who = s.who || {}; s.results = s.results || [];
+    rows.forEach(r => { s.who[r.c.code] = [r.c.isPlayer ? 'You' : r.c.name, r.c.team, r.c.color]; });
+    const flr = rows.reduce((b, r) => (r.c.bestLap < (b ? b.c.bestLap : Infinity) && !r.c.dnf ? r : b), null);
+    s.results[s.round] = { t: Tr.def.id, r: rows.map((r, k) => [r.c.code, r.c.dsq ? 'DSQ' : r.c.dnf ? 'DNF' : k + 1, r.pts]), fl: flr ? flr.c.code : null };
     s.round++; s.finished = s.round >= calIdx().length; saveSeason(s);
     const names = { YOU: ['You', LIVERIES[myLivery()]] };
     s.lineup.forEach((l, k) => { names[DRIVERS[l.di][1]] = [DRIVERS[l.di][0], k === 0 ? LIVERIES[myLivery()] : TEAMS[teamIdxOf(l.di)].color]; });
@@ -2977,12 +2990,61 @@ function showResults() {
     $('champTitle').textContent = s.finished ? (myPos === 1 ? 'You are World Champion!' : 'Season complete: P' + myPos) : 'Championship after round ' + s.round;
     $('champTable').innerHTML = tab.slice(0, 10).map((e, k) => '<tr class="' + (e[0] === 'YOU' ? 'me' : '') + '"><td>' + (k + 1) + '</td><td><span class="sw" style="background:' + names[e[0]][1] + '"></span>' + names[e[0]][0] + '</td><td><b>' + e[1] + '</b></td></tr>').join('') + (myPos > 10 ? '<tr class="me"><td>' + myPos + '</td><td>You</td><td><b>' + s.pts.YOU + '</b></td></tr>' : '');
     $('champBox').classList.remove('hidden');
+    $('champFullBtn').classList.remove('hidden');
     $('rAgain').textContent = s.finished ? 'New season' : 'Next round: ' + TRACKS[calIdx()[s.round]].name;
   }
   $('rReplay').classList.toggle('hidden', !(isVip() && game.rec && game.rec.t.length > 10 && game.rec.race === game.cars));
   $('results').classList.remove('hidden');
 }
 
+
+/* ---------------- Full championship: drivers, constructors and every result of the season ---------------- */
+let champTab = 'drivers';
+function seasonWho(s, code) {
+  if (s.who && s.who[code]) return s.who[code];
+  if (code === 'YOU') return ['You', 'Your Team', LIVERIES[myLivery()]];
+  const k = s.lineup.findIndex(l => DRIVERS[l.di] && DRIVERS[l.di][1] === code); if (k < 0) return [code, '-', '#888'];
+  const di = s.lineup[k].di, tm = k === 0 ? null : TEAMS[FIXED_TEAMS[di]];
+  return [DRIVERS[di][0], tm ? tm.name : 'Your Team', tm ? tm.color : LIVERIES[myLivery()]];
+}
+function champTables(s) {
+  const res = s.results || [], cal = calIdx(), codes = Object.keys(s.pts);
+  const st = {}; codes.forEach(c => st[c] = { code: c, pts: s.pts[c] || 0, w: 0, pod: 0, best: 99, fl: 0 });
+  res.forEach(R => { if (!R) return; R.r.forEach(([c, pos]) => { const o = st[c]; if (!o || typeof pos !== 'number') return; if (pos === 1) o.w++; if (pos <= 3) o.pod++; o.best = Math.min(o.best, pos); }); if (R.fl && st[R.fl]) st[R.fl].fl++; });
+  const drivers = Object.values(st).sort((a, b) => b.pts - a.pts || b.w - a.w || a.best - b.best);
+  const teams = {};
+  drivers.forEach(d => { const [, tn, col] = seasonWho(s, d.code); const t = teams[tn] = teams[tn] || { name: tn, color: col, pts: 0, w: 0, pod: 0, drv: [] }; t.pts += d.pts; t.w += d.w; t.pod += d.pod; t.drv.push(d.code); if (d.code === 'YOU') t.color = col; });
+  return { res, cal, drivers, teams: Object.values(teams).sort((a, b) => b.pts - a.pts || b.w - a.w) };
+}
+function showChampFull() {
+  const s = game.season || loadSeason(); if (!s) return;
+  const { res, cal, drivers, teams } = champTables(s), nm = c => esc(seasonWho(s, c)[0]), sw = col => '<span class="sw" style="background:' + col + '"></span>';
+  const rounds = cal.map((ti, k) => ({ k, t: TRACKS[ti], R: res[k] }));
+  const AB = { montecarlo: 'MCO', montreal: 'CAN', monza: 'MZA', saopaulo: 'BRA', austin: 'USA', sakhir: 'BHR', jeddah: 'SAU', spielberg: 'AUT', silverstone: 'GBR', zandvoort: 'NED', budapest: 'HUN', baku: 'AZE', mexico: 'MEX', lasvegas: 'LVG', losail: 'QAT', yasmarina: 'ABU', abudhabi: 'ABU', suzuka: 'JPN', shanghai: 'CHN', melbourne: 'AUS', barcelona: 'ESP', madrid: 'MAD', imola: 'IMO', singapore: 'SIN', miami: 'MIA', spa: 'SPA' }, used = {};
+  const ab = t => { let a = AB[t.id] || t.id.replace(/[^a-z]/gi, '').slice(0, 3).toUpperCase(); return esc(a); };
+  const cell = pos => pos === undefined ? '<td class="cf-e"></td>' : typeof pos !== 'number' ? '<td class="cf-dnf">' + pos + '</td>' : '<td class="' + (pos === 1 ? 'cf-1' : pos === 2 ? 'cf-2' : pos === 3 ? 'cf-3' : pos <= 10 ? 'cf-pts' : 'cf-no') + '">' + pos + '</td>';
+  const head = '<tr><th></th><th>Driver</th>' + rounds.map(r => '<th title="' + esc(r.t.name) + '">' + ab(r.t) + '</th>').join('') + '<th>Pts</th></tr>';
+  let html = '';
+  if (champTab === 'drivers') {
+    html = '<table class="res"><tr><th>Pos</th><th>Driver</th><th>Team</th><th>Wins</th><th>Podiums</th><th>Fastest laps</th><th>Best</th><th>Pts</th></tr>' + drivers.map((d, k) => { const w = seasonWho(s, d.code); return '<tr class="' + (d.code === 'YOU' ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + sw(w[2]) + esc(w[0]) + '</td><td>' + esc(w[1]) + '</td><td>' + d.w + '</td><td>' + d.pod + '</td><td>' + d.fl + '</td><td>' + (d.best < 99 ? 'P' + d.best : '-') + '</td><td><b>' + d.pts + '</b></td></tr>'; }).join('') + '</table>';
+  } else if (champTab === 'teams') {
+    html = '<table class="res"><tr><th>Pos</th><th>Team</th><th>Drivers</th><th>Wins</th><th>Podiums</th><th>Pts</th></tr>' + teams.map((t, k) => '<tr class="' + (t.drv.includes('YOU') ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + sw(t.color) + esc(t.name) + '</td><td>' + t.drv.map(nm).join(', ') + '</td><td>' + t.w + '</td><td>' + t.pod + '</td><td><b>' + t.pts + '</b></td></tr>').join('') + '</table>';
+  } else if (champTab === 'dres') {
+    html = '<div class="cf-scroll"><table class="res cf-grid">' + head + drivers.map((d, k) => { const w = seasonWho(s, d.code); return '<tr class="' + (d.code === 'YOU' ? 'me' : '') + '"><td>' + (k + 1) + '</td><td class="cf-name">' + sw(w[2]) + esc(w[0]) + '</td>' + rounds.map(r => { const e = r.R && r.R.r.find(x => x[0] === d.code); return cell(e ? e[1] : r.R ? '-' : undefined); }).join('') + '<td><b>' + d.pts + '</b></td></tr>'; }).join('') + '</table></div>';
+  } else {
+    html = '<div class="cf-scroll"><table class="res cf-grid"><tr><th></th><th>Team</th>' + rounds.map(r => '<th title="' + esc(r.t.name) + '">' + ab(r.t) + '</th>').join('') + '<th>Pts</th></tr>' + teams.map((t, k) => '<tr class="' + (t.drv.includes('YOU') ? 'me' : '') + '"><td>' + (k + 1) + '</td><td class="cf-name">' + sw(t.color) + esc(t.name) + '</td>' + rounds.map(r => {
+      if (!r.R) return '<td class="cf-e"></td>';
+      const es = r.R.r.filter(x => t.drv.includes(x[0])), p = es.reduce((a, x) => a + (x[2] || 0), 0), pos = es.map(x => x[1]).filter(x => typeof x === 'number'), bp = pos.length ? Math.min(...pos) : 99;
+      return '<td class="' + (bp === 1 ? 'cf-1' : bp <= 3 ? 'cf-3' : p ? 'cf-pts' : 'cf-no') + '" title="' + esc(es.map(x => seasonWho(s, x[0])[0] + ': ' + x[1]).join(', ')) + '">' + p + '<small>' + es.map(x => x[1]).join('·') + '</small></td>';
+    }).join('') + '<td><b>' + t.pts + '</b></td></tr>').join('') + '</table></div>';
+  }
+  const done = res.filter(Boolean).length;
+  $('cfTitle').textContent = (s.finished ? 'Final standings' : 'Championship after round ' + s.round) + ' · ' + SER.name;
+  $('cfSub').textContent = done < s.round ? 'Full results are kept from now on (older rounds only show points).' : rounds.length + ' rounds · 25-18-15-12-10-8-6-4-2-1 points';
+  $('cfBody').innerHTML = html;
+  document.querySelectorAll('#cfTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === champTab));
+  $('champFull').classList.remove('hidden');
+}
 
 /* ---------------- Online championships: sign up with a code, vote on race times, race online, points table ---------------- */
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -3154,6 +3216,7 @@ function refreshMenu() {
   $('mpBox').classList.toggle('hidden', mode !== 'mp');
   if (mode === 'mp') { ['optOpp', 'optDiff', 'optWx', 'optDmg'].forEach(id => $(id).style.opacity = 0.35); $('optQuali').style.opacity = 1; $('optLaps').style.opacity = 1; mpShareInfo(); renderRoom(); }
   if (mode === 'champ') {
+    $('seasonView').classList.toggle('hidden', !(s && s.round > 0));
     if (s && !s.finished) { settings.track = calIdx()[s.round]; $('seasonInfo').innerHTML = (s.cal ? 'Custom season · ' : '') + 'Round <b>' + (s.round + 1) + '</b> of ' + calIdx().length + ' · You have <b>' + (s.pts.YOU || 0) + '</b> pts<br><small>' + s.laps + ' laps · AI ' + (s.ai ?? 50) + '/100 · ' + s.opp + ' rivals' + (s.cal ? ' · quali ' + (s.quali === 'on' ? 'on' : 'off') + ' · weather ' + s.weather + ' · damage ' + s.damage : '') + ' · your teammate: ' + DRIVERS[s.lineup[0].di][0] + '</small>'; $('newSeason').classList.remove('hidden'); }
     else if (settings.champType === 'custom') { const n = customCal().length; settings.track = idsToIdx(customCal())[0] ?? 0; $('seasonInfo').innerHTML = n ? n + ' rounds, in the order above. 25-18-15-12-10-8-6-4-2-1 points.<br><small>Uses the laps, rivals, AI skill, qualifying, weather and damage you pick here.</small>' : '<small>Pick your tracks from the list on the right.</small>'; $('newSeason').classList.add('hidden'); }
     else { settings.track = realCal()[0] ?? 0; $('seasonInfo').innerHTML = 'A ' + realCal().length + '-round season. 25-18-15-12-10-8-6-4-2-1 points.<br><small>Uses the laps, rivals and AI skill above. You get a teammate.</small>'; $('newSeason').classList.add('hidden'); }
@@ -3296,6 +3359,9 @@ function initMenu() {
   $('mpCar').onclick = roomCycle('mpCar', VIP_CARS); $('mpSky').onclick = roomCycle('mpSky', SKIES);
   $('mpDerby').onclick = () => { if (!isVip()) { settings.mpDerby = false; mpStatus('The bus derby is VIP only: only a VIP can host one. Enter a VIP code to unlock it.'); return; } settings.mpDerby = !settings.mpDerby; saveSettings(); mpShareInfo(); renderRoom(); };
   $('mpLeave').onclick = async () => { game.ocPending = null; mpRandom = false; clearTimeout(mpAutoT); mpAutoT = null; await net.leave(); renderRoom(); refreshStartBtn(); mpStatus(''); };
+  $('champFullBtn').onclick = $('seasonView').onclick = showChampFull;
+  $('cfClose').onclick = () => $('champFull').classList.add('hidden');
+  document.querySelectorAll('#cfTabs button').forEach(b => b.onclick = () => { champTab = b.dataset.t; showChampFull(); });
   $('newSeason').onclick = () => { store.del(seasonKey()); refreshMenu(); withLoading(() => buildTrack(settings.track)); };
   for (let k = 0; k < 5; k++) { const pod = document.createElement('div'); pod.className = 'pod'; pod.innerHTML = '<i></i><i></i>'; $('startLights').appendChild(pod); }
   for (let k = 0; k < 10; k++) $('shift').appendChild(document.createElement('i'));
@@ -3423,7 +3489,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=room29c');
+await loadCarModel('js/car.bin?v=room29d');
 initMenu();
 requestAnimationFrame(frame);
 
