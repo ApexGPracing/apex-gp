@@ -167,4 +167,19 @@ SERIES.cup.teams.forEach((t, i) => { t.liv = [
   { p: 'gulf', c2: '#d40000', c3: '#111111' }, { p: 'holo', c2: '#1e5fd0', c3: '#ffffff' }, { p: 'checker', c2: '#f2c200', c3: '#111111' },
   { p: 'bolt', c2: '#e8e8e8', c3: '#d4af37' }, { p: 'tiger', c2: '#111111', c3: '#f2f2f2' }, { p: 'flames', c2: '#ff6a00', c3: '#ffd400' },
 ][i % 6]; });
-export const SERIES_ORDER = ['f1', 'f2', 'indy', 'gt3', 'lemans', 'rally', 'wrc', 'miata', 'bus', 'cup', 'kart'];
+/* Legendary Class Race (VIP): Le Mans with four classes on track at once, GT3, Flat-Six Cup, MX-5 and karts,
+   10 cars each (you take the place of one in your class): 40 on track */
+{
+  const LEG = [['gt3', 'gt3'], ['cup', 'cup'], ['miata', 'miata'], ['kart', 'kart']], teams = [], drivers = [], codes = new Set();
+  for (const [sid, cls] of LEG) {
+    const S = SERIES[sid], off = teams.length;
+    S.teams.forEach(t => teams.push(Object.assign({}, t, { cls })));
+    S.drivers.slice(0, 10).forEach(d => {
+      let code = d[1], q = 0; while (codes.has(code)) code = d[1].slice(0, 2) + String.fromCharCode(65 + q++);
+      codes.add(code); drivers.push([d[0], code, d[2], d[3], off + (d[4] ?? 0)]);
+    });
+  }
+  SERIES.legend = { id: 'legend', name: 'Legendary Class Race', short: 'LEGEND', cls: 'gt3', laps: 3, vip: true, multiClass: true, fullField: true,
+    classes: ['gt3', 'cup', 'miata', 'kart'], calendar: ['lemans'], teams, drivers };
+}
+export const SERIES_ORDER = ['f1', 'f2', 'indy', 'gt3', 'lemans', 'legend', 'rally', 'wrc', 'miata', 'bus', 'cup', 'kart'];

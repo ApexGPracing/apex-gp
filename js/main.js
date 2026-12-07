@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29g';
-import { World } from './world.js?v=room29g';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29g';
-import { Sound } from './audio.js?v=room29g';
-import { Particles, Skids, Fireworks } from './fx.js?v=room29g';
-import { Weather } from './weather.js?v=room29g';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29g';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29g';
-import { Net, newCode, loadTurn } from './net.js?v=room29g';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29g';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29g';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29g';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29h';
+import { World } from './world.js?v=room29h';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29h';
+import { Sound } from './audio.js?v=room29h';
+import { Particles, Skids, Fireworks } from './fx.js?v=room29h';
+import { Weather } from './weather.js?v=room29h';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29h';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29h';
+import { Net, newCode, loadTurn } from './net.js?v=room29h';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29h';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29h';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29h';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -98,6 +98,7 @@ function applySeries(id) {
   // teams can run two or three cars: the driver list says which team each driver is in
   FIXED_TEAMS = SER.id === 'f1' ? DRIVERS.map((_, i) => Math.floor(i / 2)) : SER.drivers.map((d, i) => d[4] ?? Math.floor(i / 2)); TEAM_MAP = FIXED_TEAMS.slice();
   builtFor = -1; crSync();
+  if (SER.fullField) settings.track = TRACKS.findIndex(t => t.id === SER.calendar[0]);   // the Legendary Class Race is run at Le Mans
   if (champMode()) { const cal = calIdx(); if (!cal.includes(settings.track)) settings.track = cal[0]; }
 }
 // the class (physics, model, sound) a car races in
@@ -107,8 +108,10 @@ function liveryFor(teamIdx) {
   const t = TEAMS[teamIdx]; if (!t) return null;
   return t.liv || { p: PATS[(teamIdx * 3 + SER.id.length) % PATS.length], c2: t.accent, c3: lum(t.color) > 0.55 ? '#111111' : '#ffffff' };
 }
+const myLegClass = () => (SERIES.legend.classes.includes(settings.legClass) ? settings.legClass : 'gt3');
+const CLS_TAG = { gt3: 'GT3', hyper: 'HY', cup: 'CUP', miata: 'MX5', kart: 'KART' };
 function classFor(teamIdx, isMine) {
-  if (SER.multiClass) { if (isMine) return settings.lmClass === 'gt3' ? 'gt3' : 'hyper'; return (TEAMS[teamIdx] && TEAMS[teamIdx].cls) || SER.cls; }
+  if (SER.multiClass) { if (isMine) return SER.classes ? myLegClass() : settings.lmClass === 'gt3' ? 'gt3' : 'hyper'; return (TEAMS[teamIdx] && TEAMS[teamIdx].cls) || SER.cls; }
   return SER.cls;
 }
 const LIVERIES = ['#ffcc00', '#f8fafc', '#ef4444', '#3b82f6', '#10b981', '#a855f7', '#111827', '#d4af37', '#c9ced6', '#39ff14', '#202226', '#e8a598', '#b3121f', '#9fd8ff', '#16171a', '#4b5320', '#111111', '#f4f4f4', '#c9ced6', '#ff8c00', '#1b1f3a', '#e8edf2', '#2a0000', '#111111', '#111111'];
@@ -525,6 +528,7 @@ function startWeekend() {
   let lineup = [];
   if (champ) TEAM_MAP = shuffleTeams();
   if (champ) lineup = game.season.lineup.slice();
+  else if (!tt && SER.fullField) { const mc = myLegClass(), drop = DRIVERS.map((d, i) => i).filter(i => TEAMS[FIXED_TEAMS[i]].cls === mc).pop(); lineup = DRIVERS.map((d, i) => i).filter(i => i !== drop).sort(() => r() - 0.5).map(di => ({ di, rating: 0.99 + r() * 0.02 })); const m = lineup.findIndex(l => TEAMS[FIXED_TEAMS[l.di]].cls === mc); lineup.unshift(lineup.splice(m, 1)[0]); }   // your teammate is in your class
   else if (!tt) lineup = DRIVERS.map((d, i) => i).sort(() => r() - 0.5).slice(0, derby ? clamp(settings.opp, 7, 11) : settings.opp).map(di => ({ di, rating: 0.99 + r() * 0.02 }));
   if (!champ && !tt) TEAM_MAP = shuffleTeams(r, lineup.slice(1).map(l => l.di));
   makeField(lineup, game.skill);
@@ -2055,7 +2059,7 @@ async function mpRandomLobby() {
       clearInterval(tickT);
       if (!m) { mpStatus('Search cancelled.'); break; }
       mpRandom = true;
-      await net.join(m.code, mpName(), { lvl: levelOf(myXp()), livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), track: settings.track, laps: settings.laps, rand: 1 });
+      await net.join(m.code, mpName(), { lvl: levelOf(myXp()), livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), track: settings.track, laps: settings.laps, rand: 1, lc: myLegClass() });
       const t0 = performance.now();
       while (net.room.length < 2 && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 250));
       if (net.room.length >= 2 && net.room.findIndex(p => p.id === net.id) < 2) { mpLastInfo = ''; renderRoom(); break; }
@@ -2120,7 +2124,7 @@ function refreshStartBtn() {
 function mpShareInfo() {
   if (!net.code) return;
   const info = JSON.stringify([SER.id, settings.track, settings.laps, myLivery(), mpName(), myExtras(), settings.quali, myNum(), myHelmet(), !!settings.mpDerby, levelOf(myXp()), settings.mpCar || '', settings.mpSky || '']);
-  if (info !== mpLastInfo) { mpLastInfo = info; net.setInfo({ car: isVip() ? settings.mpCar || '' : '', sky: isVip() ? settings.mpSky || '' : '', derby: settings.mpDerby && isVip() ? 1 : 0, series: SER.id, track: settings.track, laps: settings.laps, quali: settings.quali === 'on' ? 1 : 0, livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), name: mpName(), lvl: levelOf(myXp()) }); }
+  if (info !== mpLastInfo) { mpLastInfo = info; net.setInfo({ car: isVip() ? settings.mpCar || '' : '', sky: isVip() ? settings.mpSky || '' : '', derby: settings.mpDerby && isVip() ? 1 : 0, series: SER.id, track: settings.track, laps: settings.laps, quali: settings.quali === 'on' ? 1 : 0, livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), name: mpName(), lvl: levelOf(myXp()), lc: myLegClass() }); }
 }
 async function mpEnter(code, fixed = false) {
   await loadTurn(METERED_APP, METERED_KEY);
@@ -2128,7 +2132,7 @@ async function mpEnter(code, fixed = false) {
   $('mpName').classList.remove('need');
   mpStatus(fixed ? 'Joining the championship race lobby…' : code ? 'Joining room ' + code + '…' : 'Creating room…');
   try {
-    await net.join(code || newCode(), mpName(), { lvl: levelOf(myXp()), livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), track: settings.track, laps: settings.laps, quali: settings.quali === 'on' ? 1 : 0, series: SER.id, ocPid: ocMe().id });
+    await net.join(code || newCode(), mpName(), { lvl: levelOf(myXp()), livery: myLivery(), vip: isVip() ? 1 : 0, vx: myExtras(), num: isVip() ? myNum() : 0, hel: myHelmet(), track: settings.track, laps: settings.laps, quali: settings.quali === 'on' ? 1 : 0, series: SER.id, ocPid: ocMe().id, lc: myLegClass() });
     if (code && !fixed) {
       // joining: make sure somebody is actually in that room (a mistyped code would otherwise make a new, empty room)
       const t0 = performance.now();
@@ -2242,7 +2246,7 @@ net.on('data', (id, d) => {
 function mpHostStart() {
   if (!net.isHost) return;
   if (game.ocPending && Date.now() < game.ocPending.at) return;   // championship races start on time, not early
-  const players = (mpRandom ? net.room.slice(0, 2) : net.room).map(p => ({ id: p.id, name: String(p.name || 'Driver').slice(0, 16), livery: p.livery || 0, vx: p.vx || null, vip: !!p.vip, num: p.num || 0, hel: p.hel ?? -1, ocPid: p.ocPid || null }));
+  const players = (mpRandom ? net.room.slice(0, 2) : net.room).map(p => ({ id: p.id, name: String(p.name || 'Driver').slice(0, 16), livery: p.livery || 0, vx: p.vx || null, vip: !!p.vip, num: p.num || 0, hel: p.hel ?? -1, ocPid: p.ocPid || null, lc: p.lc || '' }));
   const grid = players.map(p => p.id).sort(() => Math.random() - 0.5);
   const derby = !!settings.mpDerby && isVip() && !mpRandom && !game.ocPending, derbyT = TRACKS.findIndex(t => t.id === 'derbyarena');
   const roomCar = !derby && isVip() && VIP_CARS.some(v => v[0] && v[0] === settings.mpCar) ? settings.mpCar : '', roomSky = isVip() && SKIES.some(v => v[0] && v[0] === settings.mpSky) ? settings.mpSky : '';
@@ -2268,7 +2272,7 @@ function startMp(cfg) {
     cfg.players.forEach((pl, k) => {
       const mine0 = pl.id === net.id, pp = paintOk(mine0 ? myPaint() : pl.vx && pl.vx.paint);
       const lv = LIVERIES[pl.livery] ? pl.livery : 0, colr = pp ? pp.c1 : LIVERIES[lv], acc = pp ? pp.c2 : accentFor(lv), mine = mine0;
-      const mcls = cfg.car && CLASSES[cfg.car] ? cfg.car : SER.multiClass ? 'hyper' : SER.cls;   // a VIP host can put the whole room in any car
+      const mcls = cfg.car && CLASSES[cfg.car] ? cfg.car : SER.classes ? (SER.classes.includes(mine0 ? myLegClass() : pl.lc) ? (mine0 ? myLegClass() : pl.lc) : 'gt3') : SER.multiClass ? 'hyper' : SER.cls;   // a VIP host can put the whole room in any car
       const c = Object.assign(makeCar({ color: colr, accent: acc, helmet: '#ffffff', number: pl.num || k + 1, compound: 'medium', model: CLASSES[mcls].model, livery: VIP_LIV[lv] && VIP_LIV[lv].pat && !pp ? { p: VIP_LIV[lv].pat, c2: VIP_LIV[lv].c2, c3: VIP_LIV[lv].c3 } : { p: PATS[(pl.livery * 5) % PATS.length], c2: acc, c3: '#ffffff' } }), { cls: mcls, spec: CLASSES[mcls] },
         { name: pl.name, code: mpCode3(pl.name), team: mine ? 'Your Team' : 'Online', color: colr, isPlayer: mine, remote: !mine, netId: pl.id, pace: 1,
           teamIdx: mine ? TEAMS.length : k % TEAMS.length, per: personaOf(''), snaps: [], lastSeq: undefined, ocPid: pl.ocPid || null });
@@ -2883,7 +2887,7 @@ function raceBoard() {
     else if (c.finished && L.finished) gap = '+' + (c.finishTime - L.finishTime).toFixed(1);
     else if (L.prog - c.prog >= Tr.N) gap = '+' + Math.floor((L.prog - c.prog) / Tr.N) + ' LAP';
     else { const b = c.lastBucket, tl = L.splits[b], tc = c.splits[b]; gap = (tl !== undefined && tc !== undefined) ? '+' + Math.max(0, tc - tl).toFixed(1) : '—'; }
-    html += '<div class="r' + (c.isPlayer ? ' me' : '') + (c.mate ? ' mate' : '') + (c.dnf ? ' out' : '') + '"><span class="p">' + (k + 1) + '</span><span class="c" style="background:' + c.color + '"></span><span class="n' + (c.vip ? ' vipn' : '') + '">' + c.code + (SER.multiClass && c.spec ? '<i class="cls ' + c.cls + '">' + (c.cls === 'gt3' ? 'GT3' : 'HY') + '</i>' : '') + '<i class="ty" style="--tc:' + COMP[c.tyre.comp].color + '">' + COMP[c.tyre.comp].s + '</i>' + (c.drsOpen ? '<i class="d">DRS</i>' : '') + (c.penalty ? '<i class="pen">+' + c.penalty + '</i>' : '') + '</span><span class="g">' + gap + '</span></div>';
+    html += '<div class="r' + (c.isPlayer ? ' me' : '') + (c.mate ? ' mate' : '') + (c.dnf ? ' out' : '') + '"><span class="p">' + (k + 1) + '</span><span class="c" style="background:' + c.color + '"></span><span class="n' + (c.vip ? ' vipn' : '') + '">' + c.code + (SER.multiClass && c.spec ? '<i class="cls ' + c.cls + '">' + (CLS_TAG[c.cls] || c.cls.toUpperCase()) + '</i>' : '') + '<i class="ty" style="--tc:' + COMP[c.tyre.comp].color + '">' + COMP[c.tyre.comp].s + '</i>' + (c.drsOpen ? '<i class="d">DRS</i>' : '') + (c.penalty ? '<i class="pen">+' + c.penalty + '</i>' : '') + '</span><span class="g">' + gap + '</span></div>';
   });
   $('board').innerHTML = html;
 }
@@ -3503,7 +3507,7 @@ function refreshMenu() {
     else head('calHead', SER.name + ' 2026 calendar · ' + cal.length + ' rounds' + (SER.missing ? '<small>Not in the game yet: ' + SER.missing.join(', ') + '</small>' : ''), -1, true);
     head('otherHead', building ? 'Add more tracks' : 'Other tracks<small>Race any series here in Quick Race, Time Trial and Online</small>', cal.length * 2 - 1, list.length > cal.length);
     document.querySelectorAll('#trackList .tcard').forEach((el, i) => { const k = list.indexOf(i); el.style.display = k < 0 ? 'none' : ''; if (k >= 0) { el.style.order = k * 2; const rounds = building ? picks.map((p, r) => p === i ? r + 1 : 0).filter(Boolean) : []; el.querySelector('.rnd').innerHTML = building ? (rounds.length ? '<span class="cnum">' + rounds.join('·') + '</span>' : '+') : k < cal.length ? String(k + 1).padStart(2, '0') : '–'; el.querySelector('.st').innerHTML = cardStats(i); } });
-    $('optLmClass').classList.toggle('hidden', SER.id !== 'lemans');
+    $('optLmClass').classList.toggle('hidden', SER.id !== 'lemans'); $('optLegClass').classList.toggle('hidden', SER.id !== 'legend');
     $('menuSub').textContent = SER.name + ' · ' + (building ? 'custom ' + picks.length : calIdx().length) + '-round championship · ' + TRACKS.length + ' tracks';
   }
   document.querySelectorAll('.seg').forEach(seg => { const k = seg.dataset.opt; seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(settings[k]) === b.dataset.v)); });
@@ -3573,7 +3577,7 @@ function initMenu() {
     const prev = settings.track; refreshMenu();
     if (k === 'mode' && v === 'career' && settings.series !== 'f1') { settings.series = 'f1'; saveSettings(); applySeries('f1'); refreshMenu(); withLoading(() => buildTrack(settings.track)); return; }
     if (k === 'series' && settings.mode === 'career' && v !== 'f1') { settings.series = 'f1'; saveSettings(); $('vipMsg').textContent = 'Career mode is Formula 1. Switch to another mode to race other series.'; applySeries('f1'); refreshMenu(); return; }
-    if (k === 'series' || k === 'lmClass') { applySeries(settings.series); refreshMenu(); withLoading(() => buildTrack(settings.track)); return; }
+    if (k === 'series' || k === 'lmClass' || k === 'legClass') { applySeries(settings.series); refreshMenu(); withLoading(() => buildTrack(settings.track)); return; }
     if (k === 'mode' && settings.track !== prev) withLoading(() => buildTrack(settings.track));
   }));
   $('aiSlider').addEventListener('input', e => { settings.ai = parseInt(e.target.value, 10); saveSettings(); $('aiVal').textContent = settings.ai; $('aiDesc').textContent = aiLabel(settings.ai); });
@@ -3798,7 +3802,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=room29g');
+await loadCarModel('js/car.bin?v=room29h');
 initMenu();
 requestAnimationFrame(frame);
 
