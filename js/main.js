@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29d';
-import { World } from './world.js?v=room29d';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29d';
-import { Sound } from './audio.js?v=room29d';
-import { Particles, Skids, Fireworks } from './fx.js?v=room29d';
-import { Weather } from './weather.js?v=room29d';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29d';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29d';
-import { Net, newCode, loadTurn } from './net.js?v=room29d';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29d';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29d';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29d';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29e';
+import { World } from './world.js?v=room29e';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29e';
+import { Sound } from './audio.js?v=room29e';
+import { Particles, Skids, Fireworks } from './fx.js?v=room29e';
+import { Weather } from './weather.js?v=room29e';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29e';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29e';
+import { Net, newCode, loadTurn } from './net.js?v=room29e';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29e';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29e';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29e';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -67,11 +67,12 @@ let SER = SERIES.f1;
 const realCal = () => SER.calendar.map(id => TRACKS.findIndex(t => t.id === id)).filter(i => i >= 0);
 const idsToIdx = ids => (ids || []).map(id => TRACKS.findIndex(t => t.id === id)).filter(i => i >= 0);
 /* the calendar in play: a custom season's own list, otherwise the series' real one */
-const calIdx = () => { const s = settings.mode === 'champ' && loadSeason(); return s && s.cal && !s.finished ? idsToIdx(s.cal) : realCal(); };
+const calIdx = () => { const s = champMode() && loadSeason(); return s && s.cal && !s.finished ? idsToIdx(s.cal) : realCal(); };
 /* building a custom season in the menu (championship mode, custom picked, no season running) */
+const champMode = () => settings.mode === 'champ' || settings.mode === 'career';   // career seasons run on the championship code
 const buildingCustom = () => { if (settings.mode !== 'champ' || settings.champType !== 'custom') return false; const s = loadSeason(); return !s || s.finished; };
 /* a season's own rules (custom seasons store quali / weather / damage), otherwise the menu settings */
-const rule = k => (settings.mode === 'champ' && game.season && game.season[k] !== undefined) ? game.season[k] : settings[k];
+const rule = k => (champMode() && game.season && game.season[k] !== undefined) ? game.season[k] : settings[k];
 function applySeries(id) {
   SER = SERIES[id] || SERIES.f1;
   if (SER.id === 'f1') { TEAMS = F1_GRID.teams; DRIVERS = F1_GRID.drivers; CAR_NUMS = F1_GRID.nums; SERIES_PERSONA = {}; }
@@ -83,7 +84,7 @@ function applySeries(id) {
   // teams can run two or three cars: the driver list says which team each driver is in
   FIXED_TEAMS = SER.id === 'f1' ? DRIVERS.map((_, i) => Math.floor(i / 2)) : SER.drivers.map((d, i) => d[4] ?? Math.floor(i / 2)); TEAM_MAP = FIXED_TEAMS.slice();
   builtFor = -1;
-  if (settings.mode === 'champ') { const cal = calIdx(); if (!cal.includes(settings.track)) settings.track = cal[0]; }
+  if (champMode()) { const cal = calIdx(); if (!cal.includes(settings.track)) settings.track = cal[0]; }
 }
 // the class (physics, model, sound) a car races in
 const PATS = ['stripes', 'twotone', 'sash', 'nose', 'arrow', 'fade', 'gulf', 'halves'];
@@ -195,10 +196,11 @@ function addXp(base, why) {
   return gain;
 }
 /* what free players get: F1 on 8 famous tracks, in Quick Race, Time Trial and online. Everything else is VIP. */
-const FREE_TRACKS = ['melbourne', 'sakhir', 'montecarlo', 'silverstone', 'spa', 'monza', 'austin', 'saopaulo'];
+// free players get every track on the real F1 calendar; VIP unlocks the rest (classic, rally, kart and fantasy tracks)
+const FREE_TRACKS = SERIES.f1.calendar.slice();
 const trackVip = d => !!d && (d.vip || !FREE_TRACKS.includes(d.id));
 const seriesVip = id => id !== 'f1';
-const modeVip = m => m === 'champ' || m === 'derby';
+const modeVip = m => m === 'career' || m === 'derby';   // championships are free; career mode and the bus derby are VIP
 const myLivery = () => settings.livery >= VIP_FROM && !isVip() ? 0 : settings.livery;
 function vipFinish(car, k) {
   const v = VIP_LIV[k], m = car && car.mats && car.mats.body; if (!v || !m) return;
@@ -385,10 +387,11 @@ window.addEventListener('DOMContentLoaded', () => {
 const audio = { init() { sound.init(); }, set() {}, get muted() { return sound.muted; }, set muted(v) { sound.muted = v; } };
 
 /* ---------------- Championship ---------------- */
-const seasonKey = () => 'apexgp3-season' + (SER.id === 'f1' ? '' : '-' + SER.id);
+const seasonKey = () => settings.mode === 'career' ? 'apexgp3-career-season' : 'apexgp3-season' + (SER.id === 'f1' ? '' : '-' + SER.id);
 const loadSeason = () => store.json(seasonKey(), null);
 const saveSeason = s => store.set(seasonKey(), JSON.stringify(s));
 function newSeason() {
+  if (settings.mode === 'career') return careerNewSeason();
   const r = rng(Date.now() & 0xfffff);
   const order = DRIVERS.map((d, i) => i).sort(() => r() - 0.5).slice(0, settings.opp);
   const s = { round: 0, laps: settings.laps, ai: settings.ai, opp: settings.opp, lineup: order.map(di => ({ di, rating: 0.99 + r() * 0.02 })), pts: {}, finished: false };
@@ -441,19 +444,22 @@ function setTyres(c, comp) { c.tyre = { comp, wear: 0 }; c.tyreLap = Math.max(1,
 /* Build the field: player, teammate (in Your Team colours) and AI rivals */
 function makeField(lineup, skill) {
   clearCars();
-  const lv = myLivery(), mp0 = myPaint(), colr = mp0 ? mp0.c1 : LIVERIES[lv], acc = mp0 ? mp0.c2 : accentFor(lv);
-  const basePcls = classFor(TEAMS.length, true), pcls = vipCarCls() || basePcls;
-  const V0 = VIP_LIV[lv], myLiv = V0 && V0.pat && !mp0 ? { p: V0.pat, c2: V0.c2, c3: V0.c3 } : { p: PATS[(lv * 5) % PATS.length], c2: acc, c3: acc === '#111827' ? '#ffcc00' : '#ffffff' };
-  const p = Object.assign(makeCar({ color: colr, accent: acc, helmet: '#ffffff', number: myNum(), compound: 'medium', model: CLASSES[pcls].model, livery: myLiv }), { name: 'You', code: 'YOU', team: 'Your Team', color: colr, isPlayer: true, pace: 1, teamIdx: TEAMS.length, cls: pcls, spec: CLASSES[pcls] });
-  if (mp0) applyPaint(p, mp0); else vipFinish(p, lv);
-  world.setTeamCrew(TEAMS.length, isVip() ? '#d4af37' : '#ffcc00');   // VIP: a gold pit crew
+  // career: you race in your team's colours and car (its development level sets the car's performance)
+  const CR = settings.mode === 'career' && SER.id === 'f1' ? loadCareer() : null, CT = CR ? TEAMS[CR.team] : null;
+  const lv = myLivery(), mp0 = CR ? null : myPaint(), colr = CT ? CT.color : mp0 ? mp0.c1 : LIVERIES[lv], acc = CT ? CT.accent : mp0 ? mp0.c2 : accentFor(lv);
+  const basePcls = classFor(TEAMS.length, true), pcls = CR ? 'f1' : vipCarCls() || basePcls;
+  const V0 = VIP_LIV[lv], myLiv = CT ? liveryFor(CR.team) : V0 && V0.pat && !mp0 ? { p: V0.pat, c2: V0.c2, c3: V0.c3 } : { p: PATS[(lv * 5) % PATS.length], c2: acc, c3: acc === '#111827' ? '#ffcc00' : '#ffffff' };
+  const myTeamName = CT ? CT.name : 'Your Team', myTeamIdx = CR ? CR.team : TEAMS.length;
+  const p = Object.assign(makeCar({ color: colr, accent: acc, helmet: '#ffffff', number: myNum(), compound: 'medium', model: CLASSES[pcls].model, livery: myLiv }), { name: 'You', code: 'YOU', team: myTeamName, color: colr, isPlayer: true, pace: 1, teamIdx: myTeamIdx, cls: pcls, spec: CR ? careerSpec(CR, CR.team) : CLASSES[pcls] });
+  if (mp0) applyPaint(p, mp0); else if (!CR) vipFinish(p, lv);
+  world.setTeamCrew(myTeamIdx, CR ? colr : isVip() ? '#d4af37' : '#ffcc00');   // VIP: a gold pit crew
   vipExtras(p, myExtras()); helmetDesign(p, myHelmet()); p.vip = isVip(); mergeCarStatic(p); game.cars.push(p); game.player = p; addLiveMirrors(p, mirrorRT.texture); p.hasMirrors = true;
   lineup.forEach((L, k) => {
     const di = L.di, mate = k === 0 && settings.mode !== 'tt';
-    const retro = !!vipCarCls() && pcls !== 'v10';   // a VIP car (classic or any other) races a whole field of the same car
+    const retro = !CR && !!vipCarCls() && pcls !== 'v10';   // a VIP car (classic or any other) races a whole field of the same car
     const tm = TEAMS[teamIdxOf(di)], cls = retro ? pcls : mate ? basePcls : classFor(teamIdxOf(di), false);
-    const c = Object.assign(makeCar({ color: mate ? colr : tm.color, accent: mate ? acc : tm.accent, helmet: ['#ffffff', '#ffcc00', '#ff4d4d', '#4da6ff'][di % 4], number: CAR_NUMS[di], compound: 'medium', model: CLASSES[cls].model, livery: mate ? myLiv : liveryFor(teamIdxOf(di)) }), { cls, spec: CLASSES[cls] },
-      { name: DRIVERS[di][0], code: DRIVERS[di][1], team: mate ? 'Your Team' : tm.name, color: mate ? colr : tm.color, isPlayer: false, mate, teamIdx: mate ? TEAMS.length : teamIdxOf(di),
+    const c = Object.assign(makeCar({ color: mate ? colr : tm.color, accent: mate ? acc : tm.accent, helmet: ['#ffffff', '#ffcc00', '#ff4d4d', '#4da6ff'][di % 4], number: CAR_NUMS[di], compound: 'medium', model: CLASSES[cls].model, livery: mate ? myLiv : liveryFor(teamIdxOf(di)) }), { cls, spec: CR ? careerSpec(CR, mate ? CR.team : teamIdxOf(di)) : CLASSES[cls] },
+      { name: DRIVERS[di][0], code: DRIVERS[di][1], team: mate ? myTeamName : tm.name, color: mate ? colr : tm.color, isPlayer: false, mate, teamIdx: mate ? myTeamIdx : teamIdxOf(di),
         per: personaOf(DRIVERS[di][1]), pace: Math.min(1.035, aiPace(skill) * L.rating * (1 + (personaOf(DRIVERS[di][1]).skill - 0.86) * 0.03)), lateBrake: skill >= 70, rating: L.rating, boost: aiBoost(skill) });
     mergeCarStatic(c); addLodProxy(c); game.cars.push(c); if (mate) game.mate = c;
   });
@@ -491,7 +497,8 @@ function estimateLap(Tr, pace, prof, boost = 1, spec = CLASSES.f1) {
 }
 
 function startWeekend() {
-  const champ = settings.mode === 'champ', tt = settings.mode === 'tt', derby = settings.mode === 'derby' && isVip();
+  if (settings.mode === 'career' && SER.id !== 'f1') { settings.series = 'f1'; applySeries('f1'); }
+  const champ = champMode(), tt = settings.mode === 'tt', derby = settings.mode === 'derby' && isVip();
   if (derby) { if (SER.id !== 'bus') applySeries('bus'); settings.track = TRACKS.findIndex(t => t.id === 'derbyarena'); }   // bus demolition derby in the arena
   if (champ) { const old = loadSeason(); game.season = old && !old.finished ? old : newSeason(); settings.track = calIdx()[game.season.round] ?? calIdx()[0]; }
   const Tr = game.T = buildTrack(settings.track);
@@ -500,6 +507,7 @@ function startWeekend() {
   const r = rng((Date.now() & 0xffff) + 1);
   let lineup = [];
   if (champ) TEAM_MAP = shuffleTeams();
+  if (settings.mode === 'career') { const C = loadCareer(); if (C) for (const di in C.seat) TEAM_MAP[di] = C.seat[di]; }
   if (champ) lineup = game.season.lineup.slice();
   else if (!tt) lineup = DRIVERS.map((d, i) => i).sort(() => r() - 0.5).slice(0, derby ? clamp(settings.opp, 7, 11) : settings.opp).map(di => ({ di, rating: 0.99 + r() * 0.02 }));
   if (!champ && !tt) TEAM_MAP = shuffleTeams(r, lineup.slice(1).map(l => l.di));
@@ -560,7 +568,7 @@ function startSession(kind) {
   } else if (kind === 'tt') { radio('Time trial. Leave the garage when ready; DRS is free in the zones.', 'info', 6); if (isVip()) { const [g, sv, b] = medalTimes(); setTimeout(() => radio('Medal times · Gold ' + fmt(g) + ' · Silver ' + fmt(sv) + ' · Bronze ' + fmt(b), 'info', 8), 6500); } }
   $('board').classList.toggle('hidden', kind === 'tt'); $('tl').classList.toggle('hidden', kind === 'tt');
   $('startLights').classList.add('hidden'); $('garageBar').classList.remove('hidden');
-  $('trackTag').textContent = (settings.mode === 'champ' ? 'ROUND ' + (calIdx().indexOf(settings.track) + 1) + ' · ' : '') + Tr.def.name.toUpperCase() + ' · ' + sessionLabel();
+  $('trackTag').textContent = (champMode() ? 'ROUND ' + (calIdx().indexOf(settings.track) + 1) + ' · ' : '') + Tr.def.name.toUpperCase() + ' · ' + sessionLabel();
   $('radio').innerHTML = ''; updatePenTag();
   world.setRaceLine(settings.line === 'on'); colorLineForPlayer();
   setCam(game.camMode, true);
@@ -660,6 +668,7 @@ function aiPlan(c, L) {
 function startRace() {
   const Tr = game.T;
   hideAllOverlays(); $('hud').classList.remove('hidden');
+  careerRaceStart();
   game.session = 'race'; game.raceTime = 0; game.finishCount = 0; game.paused = false; game.resultsAt = 0; game.state = 'race'; game.fastest = Infinity; game.mode = 1; engMenu(false); if (game.player) game.player.tyreChoice = null; game.derby = (settings.mode === 'derby' && isVip()) || (game.mp && game.mp.derby) ? { t: 0, limit: 180, out: 0 } : null; for (const c of game.cars) c.hp = 100; $('derbyHud').classList.toggle('hidden', !game.derby); if (game.derby) radio((game.mp ? 'ONLINE ' : '') + 'DEMOLITION DERBY! Ram the other buses. Last bus running wins (3 minutes).', 'info', 6); game.fwDone = false; game.xpGiven = false; game.xpGain = 0; fireworks.stop(); game.fwCar = null; game.champ = null;
   clearSC(); game.flag = null; game.dnfTimes = []; game.redWx = false; game.drsHoldLap = 0; $('flag').className = 'hidden';
   game.drsCross = Tr.drs.map(() => ({})); game.to = { issued: null }; game.wx = { announced: 0, level: 0, raining: false, forecastSaid: false };
@@ -672,7 +681,7 @@ function startRace() {
   world.setStartLights(0);
   $('board').classList.remove('hidden'); $('tl').classList.remove('hidden'); $('garageBar').classList.add('hidden');
   $('startLights').classList.remove('hidden');
-  $('trackTag').textContent = (settings.mode === 'champ' ? 'ROUND ' + (settings.track + 1) + ' · ' : '') + Tr.def.name.toUpperCase() + ' · RACE';
+  $('trackTag').textContent = (champMode() ? 'ROUND ' + (settings.track + 1) + ' · ' : '') + Tr.def.name.toUpperCase() + ' · RACE';
   $('radio').innerHTML = ''; updatePenTag();
   world.setRaceLine(settings.line === 'on'); colorLineForPlayer();
   setCam(game.camMode, true);
@@ -1689,7 +1698,7 @@ function champCall() {
 }
 /* would the points after this race make you champion, with nobody able to catch you in the rounds left? */
 function willBeChampion() {
-  const s = game.season; if (settings.mode !== 'champ' || !s || game.mp) return false;
+  const s = game.season; if (!champMode() || !s || game.mp) return false;
   const pts = Object.assign({}, s.pts);
   standings().forEach((c, k) => { pts[c.code] = (pts[c.code] || 0) + (!c.dnf && POINTS[k] ? POINTS[k] : 0); });
   const left = calIdx().length - (s.round + 1), tab = Object.entries(pts).sort((a, b) => b[1] - a[1]);
@@ -1919,7 +1928,7 @@ function engineerTick() {
 }
 function teamOrders() {
   const p = game.player, m = game.mate, to = game.to;
-  if (settings.mode !== 'champ' || !m || m.dnf || p.dnf || m.pit || p.pit || m.finished || p.finished) return;
+  if (!champMode() || !m || m.dnf || p.dnf || m.pit || p.pit || m.finished || p.finished) return;
   const gap = m.prog - p.prog, close = Math.abs(gap) < 45, lapsLeft = game.laps - curLap(p), t = game.raceTime;
   if (to.issued === 'let') {
     if (m.prog > p.prog + 8) { to.issued = 'done'; radio('Thank you. Good team play.', 'good'); }
@@ -2476,6 +2485,7 @@ function update(dt) {
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('msg').classList.remove('show'); }
   pumpRadio();
   if (p && Tr) coDriverTick(p, Tr);
+  if (game.careerFail && racing()) careerTick();
   if (game.phase === 'idle') return;
   if (game.phase === 'red') { game.redT -= dt; if (game.redT <= 0) restartFromRed(); return; }
   if (game.phase === 'garage') { p.rpm += (4000 - p.rpm) * Math.min(1, dt * 2); if (keys.w) leaveGarage(); return; }
@@ -2945,7 +2955,7 @@ function replayPhoto() {
 }
 
 function showResults() {
-  const Tr = game.T, champ = settings.mode === 'champ';
+  const Tr = game.T, champ = champMode();
   if (!game.xpGiven && game.player && game.session === 'race') {
     game.xpGiven = true;
     const p = game.player, pos = positionOf(p), n = game.cars.length, laps = clamp(Math.floor((p.prog || 0) / Tr.N), 0, game.laps || 0);
@@ -2981,6 +2991,7 @@ function showResults() {
     s.who = s.who || {}; s.results = s.results || [];
     rows.forEach(r => { s.who[r.c.code] = [r.c.isPlayer ? 'You' : r.c.name, r.c.team, r.c.color]; });
     const flr = rows.reduce((b, r) => (r.c.bestLap < (b ? b.c.bestLap : Infinity) && !r.c.dnf ? r : b), null);
+    if (settings.mode === 'career') careerAfterRace(rows, s);
     s.results[s.round] = { t: Tr.def.id, r: rows.map((r, k) => [r.c.code, r.c.dsq ? 'DSQ' : r.c.dnf ? 'DNF' : k + 1, r.pts]), fl: flr ? flr.c.code : null };
     s.round++; s.finished = s.round >= calIdx().length; saveSeason(s);
     const names = { YOU: ['You', LIVERIES[myLivery()]] };
@@ -2991,12 +3002,187 @@ function showResults() {
     $('champTable').innerHTML = tab.slice(0, 10).map((e, k) => '<tr class="' + (e[0] === 'YOU' ? 'me' : '') + '"><td>' + (k + 1) + '</td><td><span class="sw" style="background:' + names[e[0]][1] + '"></span>' + names[e[0]][0] + '</td><td><b>' + e[1] + '</b></td></tr>').join('') + (myPos > 10 ? '<tr class="me"><td>' + myPos + '</td><td>You</td><td><b>' + s.pts.YOU + '</b></td></tr>' : '');
     $('champBox').classList.remove('hidden');
     $('champFullBtn').classList.remove('hidden');
+    if (settings.mode === 'career') { if (s.finished) careerSeasonEnd(s); if (game.careerNote) $('champTitle').insertAdjacentHTML('afterend', '<div class="crNote">' + game.careerNote + '</div>'); }
     $('rAgain').textContent = s.finished ? 'New season' : 'Next round: ' + TRACKS[calIdx()[s.round]].name;
+    if (settings.mode === 'career') $('rAgain').textContent = s.finished ? 'Season review & offers' : 'Next round: ' + TRACKS[calIdx()[s.round]].name;
   }
   $('rReplay').classList.toggle('hidden', !(isVip() && game.rec && game.rec.t.length > 10 && game.rec.race === game.cars));
   $('results').classList.remove('hidden');
 }
 
+
+/* ---------------- Career mode (VIP): join an F1 team, pick your teammate, develop the car, season after season ----------------
+   Every team's car has four ratings (engine, aero, chassis, reliability) that set its real performance on track.
+   You earn R&D points every race (more for a bigger budget and for scoring points) and spend them on upgrades;
+   the other teams develop their cars through the season too. At the end of a season your reputation decides
+   which teams offer you a seat. */
+const CAREER_KEY = 'apexgp-career';
+// 2026 starting cars [engine, aero, chassis, reliability] and budgets, in TEAMS order
+const CAREER_BASE = [[93, 93, 92, 90], [90, 89, 88, 84], [89, 90, 89, 86], [94, 91, 91, 91], [86, 80, 81, 80], [93, 75, 76, 82], [93, 80, 82, 85], [89, 79, 80, 84], [84, 78, 79, 78], [90, 77, 78, 83], [90, 72, 73, 76]];
+const CAREER_BUDGET = [1, 1, 0.95, 1, 0.95, 0.8, 0.85, 0.75, 0.9, 0.7, 0.85];
+const CR_STATS = [['e', 'Engine', 'Top speed and acceleration'], ['a', 'Aerodynamics', 'Cornering grip'], ['c', 'Chassis', 'Braking and handling'], ['r', 'Reliability', 'Fewer mechanical failures']];
+const loadCareer = () => store.json(CAREER_KEY, null);
+const saveCareer = C => store.set(CAREER_KEY, JSON.stringify(C));
+const crOverall = v => v.e * 0.3 + v.a * 0.4 + v.c * 0.3;
+const crRank = C => C.car.map((v, t) => [t, crOverall(v)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+const crCost = v => Math.round(8 + Math.max(0, v - 70) * 0.4);
+const crDrv = di => Math.round(personaOf(DRIVERS[di][1]).skill * 100);
+const crAim = k => ['Win the championship', 'Win the championship', 'Win races', 'Podiums', 'Regular points', 'Regular points', 'Points finishes', 'Points finishes', 'Fight for points', 'Beat the backmarkers', 'Escape last place'][k] || 'Points finishes';
+function careerSpec(C, t) {
+  const v = C.car[t] || { e: 85, a: 85, c: 85, r: 85 }, b = CLASSES.f1;
+  return Object.assign({}, b, { vmax: b.vmax * (1 + (v.e - 85) * 0.002), power: b.power * (1 + (v.e - 85) * 0.004), grip: b.grip * (1 + (v.a - 85) * 0.0028 + (v.c - 85) * 0.0008), brake: b.brake * (1 + (v.c - 85) * 0.003) });
+}
+const careerNeedsSetup = () => { const C = loadCareer(), s = loadSeason(); return !C || C.offers || (s && s.finished); };
+function careerStartLabel() { const C = loadCareer(), s = loadSeason(); if (!C) return 'Start your career'; if (careerNeedsSetup()) return 'Season review & offers'; return 'Start Round ' + ((s ? s.round : 0) + 1) + (s ? '' : ' · ' + C.year); }
+function careerNewSeason() {
+  const C = loadCareer(), lineup = [{ di: C.mate, rating: 1 }].concat(DRIVERS.map((_, i) => i).filter(i => i !== C.mate && i !== C.out).map(di => ({ di, rating: 1 })));
+  const s = { round: 0, laps: C.laps, ai: C.ai, opp: lineup.length, lineup, pts: { YOU: 0 }, finished: false, year: C.year };
+  lineup.forEach(l => s.pts[DRIVERS[l.di][1]] = 0);
+  saveSeason(s); return s;
+}
+function careerMenu() {
+  const C = loadCareer(), s = loadSeason(), el = $('careerInfo');
+  if (SER.id !== 'f1') { el.innerHTML = 'Career mode is Formula 1.'; return; }
+  settings.track = s && !s.finished ? calIdx()[s.round] ?? realCal()[0] : realCal()[0];
+  $('careerDevBtn').classList.toggle('hidden', !C); $('careerStandBtn').classList.toggle('hidden', !(s && s.round > 0)); $('careerQuit').classList.toggle('hidden', !C);
+  if (!C) { el.innerHTML = 'Sign for a Formula 1 team, choose your teammate, develop your car and race season after season.<br><small>Uses the laps and AI skill above. Full 22-car grid, ' + realCal().length + ' rounds.</small>'; return; }
+  const T = TEAMS[C.team], rk = crRank(C).indexOf(C.team) + 1, tab = s ? Object.entries(s.pts).sort((a, b) => b[1] - a[1]) : [], me = tab.findIndex(e => e[0] === 'YOU') + 1;
+  let duel = [0, 0]; (s && s.results || []).forEach(R => { if (!R) return; const a = R.r.findIndex(x => x[0] === 'YOU'), b = R.r.findIndex(x => x[0] === DRIVERS[C.mate][1]); if (a >= 0 && b >= 0) duel[a < b ? 0 : 1]++; });
+  el.innerHTML = '<div class="crHead"><span class="sw" style="background:' + T.color + '"></span><b>' + esc(T.name) + '</b> · ' + C.year + ' season' + (C.hist.length ? ' · year ' + (C.hist.length + 1) : '') + '</div>' +
+    (s && !s.finished ? 'Round <b>' + (s.round + 1) + '</b> of ' + realCal().length + ' · ' + (s.round ? 'P' + me + ' with <b>' + (s.pts.YOU || 0) + '</b> pts' : 'season not started') + '<br>' : '') +
+    'Teammate: <b>' + esc(DRIVERS[C.mate][0]) + '</b> (' + crDrv(C.mate) + ')' + (s && s.round ? ' · you lead ' + duel[0] + '–' + duel[1] : '') + '<br>' +
+    'Car: <b>' + rk + getOrd(rk) + '</b> fastest on the grid · team goal: ' + crAim(CAREER_BASE.map((v, t) => [t, crOverall({ e: v[0], a: v[1], c: v[2] })]).sort((a, b) => b[1] - a[1]).findIndex(x => x[0] === C.team)) + '<br>' +
+    'R&D points: <b>' + C.rd + '</b> · reputation <b>' + Math.round(C.rep) + '</b>/100';
+}
+const getOrd = n => (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+/* reliability: each car may suffer a failure at some point in the race (players a little less often) */
+function careerRaceStart() {
+  game.careerFail = null; game.careerNote = '';
+  if (settings.mode !== 'career' || game.mp) return;
+  const C = loadCareer(); if (!C) return;
+  const dur = (game.laps || 5) * (game.lapEst || 90), f = clamp((game.laps || 5) / 15, 0.3, 1.5);
+  game.careerFail = [];
+  for (const c of game.cars) {
+    const v = C.car[c.teamIdx] || C.car[C.team]; if (!v) continue;
+    if (Math.random() < (100 - v.r) * 0.0016 * f * (c.isPlayer ? 0.5 : 1)) game.careerFail.push([c, dur * (0.15 + Math.random() * 0.75)]);
+  }
+}
+function careerTick() {
+  for (const F of game.careerFail) {
+    const [c, t] = F; if (!t || game.raceTime < t || c.dnf || c.finished) continue;
+    F[1] = 0; const what = ['an engine failure', 'a hydraulics problem', 'a gearbox failure', 'a power unit failure', 'a brake failure'][Math.floor(Math.random() * 5)];
+    retire(c, 'mechanical');
+    if (c.isPlayer) radio('We have ' + what + '. Box, box, retire the car. Sorry.', 'bad', 7);
+    else if (c.mate) radio('Your teammate ' + c.code + ' is out with ' + what + '.', 'warn', 5);
+    else radio(c.code + ' retires with ' + what + '.', 'info', 4);
+  }
+}
+function careerAfterRace(rows, s) {
+  const C = loadCareer(); if (!C) return;
+  const teamPts = rows.filter(r => r.c.isPlayer || r.c.mate).reduce((a, r) => a + r.pts, 0);
+  const gain = Math.round(5 * CAREER_BUDGET[C.team] + 2 + teamPts * 0.35);
+  C.rd += gain;
+  // rival teams develop too, mostly where their car is weakest
+  const moves = [];
+  C.car.forEach((v, t) => {
+    if (t === C.team) return;
+    let amt = CAREER_BUDGET[t] * (0.25 + Math.random() * 0.3);
+    const keys = ['e', 'a', 'c', 'r'].sort((x, y) => v[x] - v[y]), k = Math.random() < 0.6 ? keys[0] : keys[Math.floor(Math.random() * 4)];
+    amt *= clamp((100 - v[k]) / 25, 0.2, 1.2); v[k] = Math.min(99, +(v[k] + amt).toFixed(2));
+    if (amt > 0.4) moves.push(TEAMS[t].name);
+  });
+  saveCareer(C);
+  game.careerNote = '🔧 R&D +' + gain + ' points (now ' + C.rd + ')' + (moves.length ? ' · upgrades this weekend: ' + esc(moves.slice(0, 3).join(', ')) : '');
+}
+function careerSeasonEnd(s) {
+  const C = loadCareer(); if (!C || C.offers) return;
+  const { drivers, teams } = champTables(s), me = drivers.findIndex(d => d.code === 'YOU') + 1, tp = teams.findIndex(t => t.drv.includes('YOU')) + 1;
+  const expect = CAREER_BASE.map((v, t) => [t, crOverall({ e: v[0], a: v[1], c: v[2] })]).sort((a, b) => b[1] - a[1]).findIndex(x => x[0] === C.team) + 1;
+  const mateD = drivers.findIndex(d => d.code === DRIVERS[C.mate][1]) + 1, my = drivers[me - 1] || { w: 0, pod: 0, pts: 0 };
+  C.rep = clamp(C.rep + (expect - tp) * 4 + (me <= 3 ? 10 : 0) + (me === 1 ? 10 : 0) + (me < mateD ? 6 : -6) + my.w * 2, 5, 100);
+  C.hist.push({ year: C.year, team: C.team, pos: me, pts: my.pts, w: my.w, pod: my.pod, tp, champ: me === 1 });
+  C.offers = true; saveCareer(C);
+}
+/* ---- career screens: pick a team (first season, or from your offers), then your teammate; car development ---- */
+let crUi = { step: 'team', team: -1 };
+function careerOpen(step) {
+  const C = loadCareer();
+  crUi = { step: step || (C && !C.offers && !careerNeedsSetup() ? 'dev' : 'team'), team: -1 };
+  careerRender(); $('careerUI').classList.remove('hidden');
+}
+function careerTeamsInfo(C) {
+  const cars = C ? C.car : CAREER_BASE.map(v => ({ e: v[0], a: v[1], c: v[2], r: v[3] }));
+  const order = cars.map((v, t) => [t, crOverall(v)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  return TEAMS.map((T, t) => {
+    const rank = order.indexOf(t), need = Math.max(0, 80 - rank * 6), drv = DRIVERS.map((_, i) => i).filter(i => FIXED_TEAMS[i] === t);
+    const offer = !C || !C.hist.length ? true : t === C.team ? C.rep >= 25 : C.rep >= need;
+    return { t, T, v: cars[t], rank, need, drv, offer };
+  });
+}
+function careerRender() {
+  const C = loadCareer(), box = $('crBody'), bar = (v, col) => '<span class="crBar"><i style="width:' + clamp((v - 65) / 35 * 100, 3, 100) + '%;background:' + (col || 'var(--acc)') + '"></i></span>';
+  if (crUi.step === 'team') {
+    const last = C && C.hist.length ? C.hist[C.hist.length - 1] : null;
+    $('crTitle').textContent = C && C.offers ? 'Season ' + C.year + ' review · choose your team for ' + (C.year + 1) : 'Career · choose your team';
+    let html = '';
+    if (last) html += '<div class="crReview">' + (last.champ ? '🏆 <b>WORLD CHAMPION!</b> ' : '') + 'You finished <b>P' + last.pos + '</b> with ' + last.pts + ' pts (' + last.w + ' wins, ' + last.pod + ' podiums). ' + esc(TEAMS[last.team].name) + ' were P' + last.tp + ' in the constructors. Reputation now <b>' + Math.round(C.rep) + '</b>/100.</div>';
+    html += '<div class="crTeams">' + careerTeamsInfo(C && C.offers ? C : null).map(I => {
+      const ov = crOverall(I.v), b = CAREER_BUDGET[I.t];
+      return '<button class="crTeam' + (I.offer ? '' : ' off') + '" data-t="' + I.t + '"><span class="crStripe" style="background:' + I.T.color + '"></span><b>' + esc(I.T.name) + '</b>' +
+        '<small>Car ' + (I.rank + 1) + getOrd(I.rank + 1) + ' ' + bar(ov, I.T.color) + '</small>' +
+        '<small>Budget: ' + (b >= 0.95 ? 'Big' : b >= 0.85 ? 'Medium' : 'Small') + ' · Goal: ' + crAim(I.rank) + '</small>' +
+        '<small>' + I.drv.map(d => esc(DRIVERS[d][0]) + ' ' + crDrv(d)).join(' · ') + '</small>' +
+        (I.offer ? (C && C.offers && I.t === C.team ? '<em>Contract extension offered</em>' : C && C.offers ? '<em>Offer on the table</em>' : '') : '<em class="no">Needs reputation ' + I.need + '</em>') + '</button>';
+    }).join('') + '</div>';
+    box.innerHTML = html;
+    box.querySelectorAll('.crTeam').forEach(b => b.onclick = () => { if (b.classList.contains('off')) return; crUi.team = +b.dataset.t; crUi.step = 'mate'; careerRender(); });
+  } else if (crUi.step === 'mate') {
+    const t = crUi.team, T = TEAMS[t], own = DRIVERS.map((_, i) => i).filter(i => FIXED_TEAMS[i] === t), others = DRIVERS.map((_, i) => i).filter(i => FIXED_TEAMS[i] !== t).sort((a, b) => crDrv(b) - crDrv(a));
+    $('crTitle').textContent = esc(T.name) + ' · choose your teammate';
+    const row = (di, note) => '<button class="crDrv" data-d="' + di + '"><b>' + esc(DRIVERS[di][0]) + '</b><span>' + note + '</span><span class="crRate">' + crDrv(di) + bar(crDrv(di) - 10 + 10, '#22c55e') + '</span></button>';
+    box.innerHTML = '<p class="crHelp">You take one of the two seats. Keep one of ' + esc(T.name) + "'s drivers, or sign someone from another team (their old team gets the driver you replace).</p>" +
+      '<h4>' + esc(T.name) + ' drivers</h4>' + own.map(di => row(di, 'Current ' + esc(T.name) + ' driver')).join('') +
+      '<h4>Sign from another team</h4>' + others.map(di => row(di, esc(TEAMS[FIXED_TEAMS[di]].name))).join('') + '<button class="btn" id="crBack" style="margin-top:8px">‹ Back to teams</button>';
+    box.querySelectorAll('.crDrv').forEach(b => b.onclick = () => careerSign(t, +b.dataset.d));
+    $('crBack').onclick = () => { crUi.step = 'team'; careerRender(); };
+  } else {
+    if (!C) { crUi.step = 'team'; return careerRender(); }
+    const T = TEAMS[C.team], v = C.car[C.team], rk = crRank(C);
+    $('crTitle').textContent = 'Car development · ' + T.name;
+    let html = '<div class="crRd">R&D points available: <b>' + C.rd + '</b><small>You earn points after every race: more with a bigger budget and for scoring points. Rival teams develop their cars too.</small></div><div class="crStats">';
+    for (const [k, name, desc] of CR_STATS) {
+      const vals = C.car.map(x => x[k]), best = Math.max(...vals), pos = vals.slice().sort((a, b) => b - a).indexOf(v[k]) + 1, cost = crCost(v[k]);
+      html += '<div class="crStat"><b>' + name + '</b><small>' + desc + '</small><div class="crNum">' + v[k].toFixed(1) + ' <span>' + pos + getOrd(pos) + ' of ' + vals.length + ' · best ' + best.toFixed(1) + '</span></div>' + bar(v[k], T.color) +
+        '<button class="btn' + (C.rd >= cost && v[k] < 99 ? ' primary' : '') + '" data-k="' + k + '"' + (C.rd >= cost && v[k] < 99 ? '' : ' disabled') + '>Upgrade +1 · ' + cost + ' pts</button></div>';
+    }
+    html += '</div><h4>Car performance ranking</h4><table class="res crRank"><tr><th></th><th>Team</th><th>Engine</th><th>Aero</th><th>Chassis</th><th>Reliability</th><th>Overall</th></tr>' +
+      rk.map((t, k) => '<tr class="' + (t === C.team ? 'me' : '') + '"><td>' + (k + 1) + '</td><td><span class="sw" style="background:' + TEAMS[t].color + '"></span>' + esc(TEAMS[t].name) + '</td>' + ['e', 'a', 'c', 'r'].map(x => '<td>' + C.car[t][x].toFixed(1) + '</td>').join('') + '<td><b>' + crOverall(C.car[t]).toFixed(1) + '</b></td></tr>').join('') + '</table>';
+    box.innerHTML = html;
+    box.querySelectorAll('.crStat button').forEach(b => b.onclick = () => { const C2 = loadCareer(), k = b.dataset.k, cost = crCost(C2.car[C2.team][k]); if (C2.rd < cost) return; C2.rd -= cost; C2.car[C2.team][k] = Math.min(99, +(C2.car[C2.team][k] + 1).toFixed(2)); saveCareer(C2); careerRender(); careerMenu(); });
+  }
+}
+function careerSign(t, mate) {
+  let C = loadCareer();
+  const fresh = !C;
+  if (fresh) store.del(seasonKey());
+  if (fresh) C = { v: 1, year: 2026, rd: 15, rep: 50, hist: [], laps: settings.laps, ai: settings.ai, car: CAREER_BASE.map(v => ({ e: v[0], a: v[1], c: v[2], r: v[3] })) };
+  else if (C.offers) {
+    // new season: the new regulations close the field up a little; half of this year's development carries over
+    C.year++; C.offers = false; C.rd = Math.round(C.rd * 0.5) + 10; C.laps = settings.laps; C.ai = settings.ai;
+    C.car = C.car.map((v, i) => { const b = CAREER_BASE[i], o = {}; ['e', 'a', 'c', 'r'].forEach((k, j) => o[k] = +(b[j] + (v[k] - b[j]) * 0.5 + (Math.random() - 0.5) * 2).toFixed(2)); return o; });
+    store.del(seasonKey());
+  }
+  // seats: you take one of the team's seats; signing a driver from another team sends the other one there
+  const own = DRIVERS.map((_, i) => i).filter(i => FIXED_TEAMS[i] === t), seat = {};
+  let out;
+  if (own.includes(mate)) out = own.find(i => i !== mate);
+  else { const sorted = own.slice().sort((a, b) => crDrv(a) - crDrv(b)); out = sorted[0]; const moved = sorted[1]; if (moved !== undefined) seat[moved] = FIXED_TEAMS[mate]; seat[mate] = t; }
+  Object.assign(C, { team: t, mate, out, seat });
+  saveCareer(C);
+  $('careerUI').classList.add('hidden');
+  radio('Welcome to ' + TEAMS[t].name + '! Your teammate is ' + DRIVERS[mate][0] + '.', 'good', 6);
+  refreshMenu();
+}
 
 /* ---------------- Full championship: drivers, constructors and every result of the season ---------------- */
 let champTab = 'drivers';
@@ -3017,10 +3203,10 @@ function champTables(s) {
   return { res, cal, drivers, teams: Object.values(teams).sort((a, b) => b.pts - a.pts || b.w - a.w) };
 }
 function showChampFull() {
-  const s = game.season || loadSeason(); if (!s) return;
+  const s = (game.state === 'race' && game.season) || loadSeason(); if (!s) return;
   const { res, cal, drivers, teams } = champTables(s), nm = c => esc(seasonWho(s, c)[0]), sw = col => '<span class="sw" style="background:' + col + '"></span>';
   const rounds = cal.map((ti, k) => ({ k, t: TRACKS[ti], R: res[k] }));
-  const AB = { montecarlo: 'MCO', montreal: 'CAN', monza: 'MZA', saopaulo: 'BRA', austin: 'USA', sakhir: 'BHR', jeddah: 'SAU', spielberg: 'AUT', silverstone: 'GBR', zandvoort: 'NED', budapest: 'HUN', baku: 'AZE', mexico: 'MEX', lasvegas: 'LVG', losail: 'QAT', yasmarina: 'ABU', abudhabi: 'ABU', suzuka: 'JPN', shanghai: 'CHN', melbourne: 'AUS', barcelona: 'ESP', madrid: 'MAD', imola: 'IMO', singapore: 'SIN', miami: 'MIA', spa: 'SPA' }, used = {};
+  const AB = { montecarlo: 'MCO', montreal: 'CAN', monza: 'MZA', saopaulo: 'BRA', austin: 'USA', sakhir: 'BHR', jeddah: 'SAU', spielberg: 'AUT', silverstone: 'GBR', zandvoort: 'NED', budapest: 'HUN', baku: 'AZE', mexico: 'MEX', lasvegas: 'LVG', lusail: 'QAT', mexicocity: 'MEX', yasmarina: 'ABU', abudhabi: 'ABU', suzuka: 'JPN', shanghai: 'CHN', melbourne: 'AUS', barcelona: 'ESP', madrid: 'MAD', imola: 'IMO', singapore: 'SIN', miami: 'MIA', spa: 'SPA' }, used = {};
   const ab = t => { let a = AB[t.id] || t.id.replace(/[^a-z]/gi, '').slice(0, 3).toUpperCase(); return esc(a); };
   const cell = pos => pos === undefined ? '<td class="cf-e"></td>' : typeof pos !== 'number' ? '<td class="cf-dnf">' + pos + '</td>' : '<td class="' + (pos === 1 ? 'cf-1' : pos === 2 ? 'cf-2' : pos === 3 ? 'cf-3' : pos <= 10 ? 'cf-pts' : 'cf-no') + '">' + pos + '</td>';
   const head = '<tr><th></th><th>Driver</th>' + rounds.map(r => '<th title="' + esc(r.t.name) + '">' + ab(r.t) + '</th>').join('') + '<th>Pts</th></tr>';
@@ -3185,17 +3371,17 @@ function ocSubmitResults(rows) {
 
 /* ---------------- Menu ---------------- */
 function refreshMenu() {
-  if (!isVip()) { if (seriesVip(settings.series)) { settings.series = 'f1'; applySeries('f1'); } if (modeVip(settings.mode)) settings.mode = 'race'; }
+  if (!isVip()) { if (seriesVip(settings.series)) { settings.series = 'f1'; applySeries('f1'); } if (modeVip(settings.mode)) settings.mode = 'race'; if (settings.champType === 'custom') settings.champType = 'real'; }
   document.querySelectorAll('.seg[data-opt="series"] button').forEach(b => b.classList.toggle('locked', !isVip() && seriesVip(b.dataset.v)));
   document.querySelectorAll('.seg[data-opt="mode"] button').forEach(b => b.classList.toggle('locked', !isVip() && modeVip(b.dataset.v)));
   { // calendar: only this series' tracks, numbered in calendar order
     // championship: the series' real calendar; other modes: every track, the series' own calendar first
     const building = buildingCustom(), picks = idsToIdx(customCal());
-    const cal = building ? [...new Set(picks)] : calIdx(), list = settings.mode === 'champ' && !building ? cal : cal.concat(TRACKS.map((_, i) => i).filter(i => !cal.includes(i)));
+    const cal = building ? [...new Set(picks)] : calIdx(), list = champMode() && !building ? cal : cal.concat(TRACKS.map((_, i) => i).filter(i => !cal.includes(i)));
     if (!list.includes(settings.track) || (trackVip(TRACKS[settings.track]) && !isVip())) settings.track = isVip() ? list[0] : (list.find(i => !trackVip(TRACKS[i])) ?? list[0]);
     // section headers: the series' calendar, then "Other tracks"
     const head = (id, html, order, show) => { let h = $(id); if (!h) { h = document.createElement('div'); h.id = id; h.className = 'calHead'; $('trackList').appendChild(h); } h.innerHTML = html; h.style.order = order; h.style.display = show ? '' : 'none'; };
-    const ss = settings.mode === 'champ' && loadSeason();
+    const ss = champMode() && loadSeason();
     if (building) head('calHead', 'Your custom calendar · ' + picks.length + ' round' + (picks.length === 1 ? '' : 's') + '<small>Tap any track to add it to the season (twice for a double-header)</small>', -1, true);
     else if (ss && ss.cal && !ss.finished) head('calHead', 'Custom calendar · ' + cal.length + ' rounds', -1, true);
     else head('calHead', SER.name + ' 2026 calendar · ' + cal.length + ' rounds' + (SER.missing ? '<small>Not in the game yet: ' + SER.missing.join(', ') + '</small>' : ''), -1, true);
@@ -3210,6 +3396,7 @@ function refreshMenu() {
   ['optLaps', 'optOpp', 'optDiff'].forEach(id => $(id).style.opacity = mode === 'tt' || running ? 0.35 : 1);
   ['optQuali', 'optWx', 'optDmg'].forEach(id => $(id).style.opacity = mode === 'tt' || (running && s.cal) ? 0.35 : 1);
   $('customBox').classList.toggle('hidden', mode !== 'champ' || running);
+  $('careerBox').classList.toggle('hidden', mode !== 'career'); if (mode === 'career') careerMenu();
   if (mode === 'champ' && !running) renderCustomList();
   $('seasonBox').classList.toggle('hidden', mode !== 'champ');
   refreshLeaderboard();
@@ -3221,11 +3408,11 @@ function refreshMenu() {
     else if (settings.champType === 'custom') { const n = customCal().length; settings.track = idsToIdx(customCal())[0] ?? 0; $('seasonInfo').innerHTML = n ? n + ' rounds, in the order above. 25-18-15-12-10-8-6-4-2-1 points.<br><small>Uses the laps, rivals, AI skill, qualifying, weather and damage you pick here.</small>' : '<small>Pick your tracks from the list on the right.</small>'; $('newSeason').classList.add('hidden'); }
     else { settings.track = realCal()[0] ?? 0; $('seasonInfo').innerHTML = 'A ' + realCal().length + '-round season. 25-18-15-12-10-8-6-4-2-1 points.<br><small>Uses the laps, rivals and AI skill above. You get a teammate.</small>'; $('newSeason').classList.add('hidden'); }
   }
-  $('startBtn').textContent = mode === 'tt' ? 'Start Time Trial' : mode === 'champ' ? (s && !s.finished ? 'Start Round ' + (s.round + 1) : 'Start Season') : 'Start Weekend';
+  $('startBtn').textContent = mode === 'career' ? careerStartLabel() : mode === 'tt' ? 'Start Time Trial' : mode === 'champ' ? (s && !s.finished ? 'Start Round ' + (s.round + 1) : 'Start Season') : 'Start Weekend';
   $('startBtn').disabled = mode === 'champ' && !running && settings.champType === 'custom' && !customCal().length; refreshStartBtn();
   document.querySelectorAll('#swatches button').forEach((b, k) => b.classList.toggle('on', k === myLivery()));
   $('aiSlider').value = settings.ai; $('aiVal').textContent = settings.ai; $('aiDesc').textContent = aiLabel(settings.ai);
-  document.querySelectorAll('.tcard').forEach((c, k) => { c.classList.toggle('on', k === settings.track); c.classList.toggle('locked', mode === 'champ' && !buildingCustom()); });
+  document.querySelectorAll('.tcard').forEach((c, k) => { c.classList.toggle('on', k === settings.track); c.classList.toggle('locked', champMode() && !buildingCustom()); });
   const d = TRACKS[settings.track];
   $('tiName').textContent = d.name; $('tiBlurb').textContent = d.loc + ' · ' + (d.type === 'street' ? 'Street circuit · ' : 'Permanent circuit · ') + d.blurb;
   const on = document.querySelector('.tcard.on'); if (on) on.scrollIntoView({ block: 'nearest' });
@@ -3248,9 +3435,9 @@ function renderCustomList() {
   });
 }
 function selectTrack(i) {
-  if (trackVip(TRACKS[i]) && !isVip()) { $('vipMsg').textContent = '🔒 ' + TRACKS[i].name + ' is a VIP track. Free players get 8 tracks; VIP unlocks all ' + TRACKS.length + '. Enter a VIP code here to unlock it.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
+  if (trackVip(TRACKS[i]) && !isVip()) { $('vipMsg').textContent = '🔒 ' + TRACKS[i].name + ' is a VIP track. Free players get every F1 calendar track; VIP unlocks all ' + TRACKS.length + '. Enter a VIP code here to unlock it.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
   if (buildingCustom()) { setCustomCal(customCal().concat(TRACKS[i].id)); withLoading(() => buildTrack(i)); return; }
-  if (settings.mode === 'champ') return; settings.track = i; saveSettings(); refreshMenu(); withLoading(() => buildTrack(i)); }
+  if (champMode()) return; settings.track = i; saveSettings(); refreshMenu(); withLoading(() => buildTrack(i)); }
 function cardStats(i) {
   const d = TRACKS[i], pv = previewPoints(d, 60), rec = parseFloat(store.get('apexgp2-best-' + serKey(d.id)));
   return '<b>' + (pv.length / 1000).toFixed(2) + ' km</b> · ' + (d.oval ? 'Oval' : d.type === 'street' ? 'Street' : 'Circuit') + (isFinite(rec) ? ' · <b>' + fmt(rec) + '</b>' : '') + (trackVip(d) ? ' · <span class="viptrk">' + (isVip() ? (d.vip ? 'VIP' : '') : '🔒 VIP only') + '</span>' : '') + (isVip() ? ['', ' · 🥉', ' · 🥈', ' · 🥇'][+(store.get('apexgp-medal-' + serKey(d.id)) || 0)] : '');
@@ -3261,11 +3448,15 @@ function initMenu() {
     const b = e.target.closest('button'); if (!b) return;
     const k = seg.dataset.opt, v = b.dataset.v;
     if (k === 'mode' && v === 'derby' && !isVip()) { $('vipMsg').textContent = 'The London Bus Demolition Derby is VIP only. Enter a VIP code here to unlock it.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
-    if (k === 'mode' && v === 'champ' && !isVip()) { $('vipMsg').textContent = '🔒 Championships are VIP only: full seasons, custom calendars and points tables. Enter a VIP code here to unlock them.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
+    if (k === 'champType' && v === 'custom' && !isVip()) { $('vipMsg').textContent = '🔒 Custom championship calendars are VIP only. Free players race the real F1 calendar. Enter a VIP code here to unlock them.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (k === 'mode' && v === 'career' && !isVip()) { $('vipMsg').textContent = '🔒 Career mode is VIP only: join a team, pick your teammate, develop your car and race season after season. Enter a VIP code here to unlock it.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
+    if (k === 'mode' && v === 'champ' && !isVip() && false) { $('vipMsg').textContent = '🔒 Championships are VIP only: full seasons, custom calendars and points tables. Enter a VIP code here to unlock them.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
     if (k === 'series' && SERIES[v] && seriesVip(v) && !isVip()) { $('vipMsg').textContent = '🔒 ' + SERIES[v].name + ' is VIP only. Free players race F1; VIP unlocks every series. Enter a VIP code here to unlock it.'; $('vipCode').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('vipCode').focus(); return; }
     settings[k] = (k === 'laps' || k === 'opp') ? parseInt(v, 10) : v; saveSettings();
     if (k === 'line') world.setRaceLine(v === 'on');
     const prev = settings.track; refreshMenu();
+    if (k === 'mode' && v === 'career' && settings.series !== 'f1') { settings.series = 'f1'; saveSettings(); applySeries('f1'); refreshMenu(); withLoading(() => buildTrack(settings.track)); return; }
+    if (k === 'series' && settings.mode === 'career' && v !== 'f1') { settings.series = 'f1'; saveSettings(); $('vipMsg').textContent = 'Career mode is Formula 1. Switch to another mode to race other series.'; applySeries('f1'); refreshMenu(); return; }
     if (k === 'series' || k === 'lmClass') { applySeries(settings.series); refreshMenu(); withLoading(() => buildTrack(settings.track)); return; }
     if (k === 'mode' && settings.track !== prev) withLoading(() => buildTrack(settings.track));
   }));
@@ -3347,7 +3538,7 @@ function initMenu() {
     el.onclick = () => selectTrack(i);
     $('trackList').appendChild(el);
   });
-  $('startBtn').onclick = () => { if (settings.mode === 'mp') return mpHostStart(); withLoading(startWeekend); };
+  $('startBtn').onclick = () => { if (settings.mode === 'mp') return mpHostStart(); if (settings.mode === 'career' && careerNeedsSetup()) return careerOpen(); withLoading(startWeekend); };
   { const inp = $('mpName'); inp.value = lbName(); inp.addEventListener('change', () => { const v = inp.value.replace(/[^\w .\-]/g, '').trim().slice(0, 16); inp.value = v; store.set('apexgp-name', v); $('lbNameIn').value = v; mpShareInfo(); renderRoom(); }); }
   const takeName = () => { const v = $('mpName').value.replace(/[^\w .\-]/g, '').trim().slice(0, 16); if (v) { store.set('apexgp-name', v); $('lbNameIn').value = v; } };
   $('mpCreate').onclick = () => { takeName(); mpRandom = false; mpEnter(null); };
@@ -3360,13 +3551,15 @@ function initMenu() {
   $('mpDerby').onclick = () => { if (!isVip()) { settings.mpDerby = false; mpStatus('The bus derby is VIP only: only a VIP can host one. Enter a VIP code to unlock it.'); return; } settings.mpDerby = !settings.mpDerby; saveSettings(); mpShareInfo(); renderRoom(); };
   $('mpLeave').onclick = async () => { game.ocPending = null; mpRandom = false; clearTimeout(mpAutoT); mpAutoT = null; await net.leave(); renderRoom(); refreshStartBtn(); mpStatus(''); };
   $('champFullBtn').onclick = $('seasonView').onclick = showChampFull;
+  $('careerDevBtn').onclick = () => careerOpen('dev'); $('careerStandBtn').onclick = showChampFull; $('crClose').onclick = () => $('careerUI').classList.add('hidden');
+  $('careerQuit').onclick = () => { if (!confirm('Retire from your career? Your career and its current season are deleted.')) return; store.del(CAREER_KEY); store.del(seasonKey()); refreshMenu(); };
   $('cfClose').onclick = () => $('champFull').classList.add('hidden');
   document.querySelectorAll('#cfTabs button').forEach(b => b.onclick = () => { champTab = b.dataset.t; showChampFull(); });
   $('newSeason').onclick = () => { store.del(seasonKey()); refreshMenu(); withLoading(() => buildTrack(settings.track)); };
   for (let k = 0; k < 5; k++) { const pod = document.createElement('div'); pod.className = 'pod'; pod.innerHTML = '<i></i><i></i>'; $('startLights').appendChild(pod); }
   for (let k = 0; k < 10; k++) $('shift').appendChild(document.createElement('i'));
   $('pResume').onclick = () => togglePause(false);
-  $('pRestart').onclick = () => { if (settings.mode === 'champ') return; withLoading(startWeekend); };
+  $('pRestart').onclick = () => { if (champMode()) return; withLoading(startWeekend); };
   $('pEnd').onclick = () => { togglePause(false); if (!isRace() && game.session !== 'tt') { game.player.lapInvalid = false; endQualiSession(); } };
   $('pQuit').onclick = toMenu; $('rMenu').onclick = () => { if (game.replay) stopReplay(); toMenu(); };
   $('rReplay').onclick = startReplay;
@@ -3379,7 +3572,7 @@ function initMenu() {
   $('rpPrev').onclick = () => rpCarStep(-1); $('rpNext').onclick = () => rpCarStep(1);
   $('rpSeek').addEventListener('input', () => { if (game.replay) game.replay.t = +$('rpSeek').value; });
   $('rpPhoto').onclick = replayPhoto; $('photoClose').onclick = () => $('photoBox').classList.add('hidden');
-  $('rAgain').onclick = () => { if (game.mp) return toMenu(); if (settings.mode === 'champ') { const s = loadSeason(); if (s && s.finished) store.del(seasonKey()); } withLoading(startWeekend); };
+  $('rAgain').onclick = () => { if (game.mp) return toMenu(); if (settings.mode === 'career') { const s = loadSeason(); if (!s || s.finished) { toMenu(); return careerOpen(); } return withLoading(startWeekend); } if (settings.mode === 'champ') { const s = loadSeason(); if (s && s.finished) store.del(seasonKey()); } withLoading(startWeekend); };
   $('qNext').onclick = () => { if (game.mp) return; $('qres').classList.add('hidden'); $('hud').classList.remove('hidden'); withLoading(nextQualiStep); };
   $('stratGo').onclick = () => withLoading(startRace);
   $('leaveGarage').onclick = leaveGarage;
@@ -3402,7 +3595,7 @@ function togglePause(force) {
   if (game.state !== 'race' || !$('results').classList.contains('hidden') || !$('qres').classList.contains('hidden') || !$('strategy').classList.contains('hidden')) return;
   game.paused = typeof force === 'boolean' ? force : !game.paused;
   $('pause').classList.toggle('hidden', !game.paused);
-  $('pRestart').classList.toggle('hidden', settings.mode === 'champ' || !!game.mp);
+  $('pRestart').classList.toggle('hidden', champMode() || !!game.mp);
   $('pEnd').classList.toggle('hidden', isRace() || game.session === 'tt');
   if (game.paused) audio.set(0, 0, false);
 }
@@ -3489,7 +3682,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=room29d');
+await loadCarModel('js/car.bin?v=room29e');
 initMenu();
 requestAnimationFrame(frame);
 

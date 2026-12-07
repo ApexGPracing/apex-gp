@@ -162,4 +162,9 @@ export const SERIES = {
     drivers: [D('Alfie Barker', 'BAR', [0.82, 0.9, 0.55, 0.8, 1], 9, 0), D('Darren Pike', 'PIK', [0.85, 0.9, 0.55, 0.8, 1], 9, 0), D('Shaz Okonjo', 'OKO', [0.88, 0.9, 0.55, 0.8, 1], 11, 1), D('Terry Mulligan', 'MUL', [0.91, 0.9, 0.55, 0.8, 1], 11, 1), D('Priya Kaur', 'KAU', [0.82, 0.9, 0.55, 0.8, 1], 15, 2), D('Gavin Hollis', 'HOL', [0.85, 0.9, 0.55, 0.8, 1], 15, 2), D('Beryl Nash', 'NAS', [0.88, 0.9, 0.55, 0.8, 1], 24, 3), D('Kofi Mensah', 'MEN', [0.91, 0.9, 0.55, 0.8, 1], 24, 3), D('Dot Hennessey', 'HEN', [0.82, 0.9, 0.55, 0.8, 1], 73, 4), D('Lenny Croft', 'CRO', [0.85, 0.9, 0.55, 0.8, 1], 73, 4), D('Tash Byrne', 'BYR', [0.88, 0.9, 0.55, 0.8, 1], 390, 5), D('Wilf Ashdown', 'ASH', [0.91, 0.9, 0.55, 0.8, 1], 390, 5)],
   },
 };
+// Flat-Six Supercup: bold one-make-cup wraps of its own (not the GT3 designs)
+SERIES.cup.teams.forEach((t, i) => { t.liv = [
+  { p: 'gulf', c2: '#d40000', c3: '#111111' }, { p: 'holo', c2: '#1e5fd0', c3: '#ffffff' }, { p: 'checker', c2: '#f2c200', c3: '#111111' },
+  { p: 'bolt', c2: '#e8e8e8', c3: '#d4af37' }, { p: 'tiger', c2: '#111111', c3: '#f2f2f2' }, { p: 'flames', c2: '#ff6a00', c3: '#ffd400' },
+][i % 6]; });
 export const SERIES_ORDER = ['f1', 'f2', 'indy', 'gt3', 'lemans', 'rally', 'wrc', 'miata', 'bus', 'cup', 'kart'];
