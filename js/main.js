@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29f';
-import { World } from './world.js?v=room29f';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29f';
-import { Sound } from './audio.js?v=room29f';
-import { Particles, Skids, Fireworks } from './fx.js?v=room29f';
-import { Weather } from './weather.js?v=room29f';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29f';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29f';
-import { Net, newCode, loadTurn } from './net.js?v=room29f';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29f';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29f';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29f';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29g';
+import { World } from './world.js?v=room29g';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29g';
+import { Sound } from './audio.js?v=room29g';
+import { Particles, Skids, Fireworks } from './fx.js?v=room29g';
+import { Weather } from './weather.js?v=room29g';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29g';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29g';
+import { Net, newCode, loadTurn } from './net.js?v=room29g';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29g';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29g';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29g';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -3246,7 +3246,7 @@ function careerRender() {
     box.innerHTML = '<p class="crHelp">You take one of the two seats. Keep one of ' + esc(T.name) + "'s drivers, sign someone from another team (their old team gets the driver you replace), or give a junior their F1 debut. Young drivers improve every season; veterans slow down and retire.</p>" +
       '<h4>' + esc(T.name) + ' drivers</h4>' + (own.length ? own.map(di => row(di, 'Current ' + esc(T.name) + ' driver')).join('') : '<p class="crHelp">No drivers under contract.</p>') +
       '<h4>Sign from another team</h4>' + others.map(di => row(di, esc(TEAMS[W.grid.indexOf(di) >> 1].name))).join('') +
-      '<h4>Juniors, reserves and free agents</h4>' + (free.length ? free.map(di => row(di, W.pool[di][4] >= Y ? '🌟 Rookie' : crAge(W, di, Y) <= 23 ? 'Junior driver' : 'Reserve / free agent')).join('') : '<p class="crHelp">Nobody available.</p>') +
+      '<h4>Juniors, reserves and free agents</h4>' + (free.length ? free.map(di => row(di, W.pool[di][4] >= Y && Y > 2026 ? '🌟 Rookie' : crAge(W, di, Y) <= 23 ? 'Junior driver' : 'Reserve / free agent')).join('') : '<p class="crHelp">Nobody available.</p>') +
       '<button class="btn" id="crBack" style="margin-top:8px">‹ Back to teams</button>';
     box.querySelectorAll('.crDrv').forEach(b => b.onclick = () => careerSign(t, +b.dataset.d));
     $('crBack').onclick = () => { crUi.step = 'team'; careerRender(); };
@@ -3798,13 +3798,13 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=room29f');
+await loadCarModel('js/car.bin?v=room29g');
 initMenu();
 requestAnimationFrame(frame);
 
 // debugging hooks for automated checks
 window.__apex = {
-  deployFlag, game, settings, update, updateCarVisuals, updateCamera, updateHUD, setCam, startWeekend, startRace, startSession, leaveGarage, nextQualiStep, endQualiSession, showStrategy,
+  deployFlag, careerSeasonEnd, loadSeason, careerOpen, game, settings, update, updateCarVisuals, updateCamera, updateHUD, setCam, startWeekend, startRace, startSession, leaveGarage, nextQualiStep, endQualiSession, showStrategy,
   recTick, startReplay, replayTick, replayPhoto, mpSendQuali,
   buildTrack, getTrack, world, weather, renderer, scene, camera, standings, positionOf, keys, estimateLap, aiPace,
   frameOnce: () => { renderWeather(0.016); world.update(0.016, focus.set(game.player ? game.player.x : 0, game.player ? game.player.group.position.y : 0, game.player ? game.player.z : 0), camera); mirrorTick = 1; renderMirrors(); renderer.render(scene, camera); },
