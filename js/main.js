@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29e';
-import { World } from './world.js?v=room29e';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29e';
-import { Sound } from './audio.js?v=room29e';
-import { Particles, Skids, Fireworks } from './fx.js?v=room29e';
-import { Weather } from './weather.js?v=room29e';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29e';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29e';
-import { Net, newCode, loadTurn } from './net.js?v=room29e';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29e';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29e';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29e';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29f';
+import { World } from './world.js?v=room29f';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29f';
+import { Sound } from './audio.js?v=room29f';
+import { Particles, Skids, Fireworks } from './fx.js?v=room29f';
+import { Weather } from './weather.js?v=room29f';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29f';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29f';
+import { Net, newCode, loadTurn } from './net.js?v=room29f';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29f';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29f';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29f';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -54,7 +54,21 @@ const PERSONA = {
   PER: [0.84, 0.6, 0.75, 0.82, 0.85], BOT: [0.83, 0.5, 0.7, 0.88, 0.95],
 };
 let SERIES_PERSONA = {};
-const personaOf = code => { const a = PERSONA[code] || SERIES_PERSONA[code] || [0.85, 0.7, 0.7, 0.85, 1]; return { skill: a[0], agg: a[1], def: a[2], cons: a[3], tyre: a[4] }; };
+// juniors and reserves who can come into F1 during a career: [name, code, number, born, available from, skill, agg, def, cons, tyre]
+const CR_JUNIORS = [
+  ['Yuki Tsunoda', 'TSU', 22, 2000, 2026, 0.86, 0.8, 0.65, 0.78, 1.0], ['Jack Doohan', 'DOO', 7, 2003, 2026, 0.79, 0.7, 0.6, 0.72, 1.0],
+  ['Zhou Guanyu', 'ZHO', 24, 1999, 2026, 0.8, 0.55, 0.65, 0.85, 0.95], ['Felipe Drugovich', 'DRU', 34, 2000, 2026, 0.8, 0.6, 0.65, 0.84, 0.95],
+  ['Paul Aron', 'ARO', 61, 2004, 2026, 0.79, 0.7, 0.6, 0.78, 1.0], ['Victor Martins', 'MAR', 97, 2001, 2026, 0.78, 0.7, 0.65, 0.76, 1.0],
+  ['Leonardo Fornaroli', 'FOR', 26, 2004, 2026, 0.79, 0.6, 0.7, 0.88, 0.95], ['Dino Beganovic', 'BEG', 19, 2004, 2026, 0.77, 0.7, 0.6, 0.75, 1.0],
+  ['Luke Browning', 'BRO', 25, 2002, 2026, 0.77, 0.65, 0.65, 0.8, 1.0], ['Jak Crawford', 'CRA', 21, 2005, 2026, 0.78, 0.75, 0.6, 0.76, 1.0],
+  ['Alex Dunne', 'DUN', 28, 2005, 2027, 0.77, 0.8, 0.6, 0.72, 1.05], ['Gabriele Mini', 'MIN', 35, 2005, 2027, 0.76, 0.7, 0.6, 0.76, 1.0],
+  ['Nikola Tsolov', 'TSO', 8, 2006, 2027, 0.75, 0.8, 0.55, 0.7, 1.05], ['Ugo Ugochukwu', 'UGO', 9, 2007, 2028, 0.74, 0.75, 0.55, 0.72, 1.0],
+  ['Freddie Slater', 'SLA', 13, 2008, 2028, 0.75, 0.8, 0.55, 0.7, 1.0],
+];
+const CR_BORN = { NOR: 1999, PIA: 2001, LEC: 1997, HAM: 1985, VER: 1997, HAD: 2004, RUS: 1998, ANT: 2006, ALO: 1981, STR: 1998, GAS: 1996, COL: 2003, ALB: 1996, SAI: 1994, LAW: 2002, LIN: 2007, HUL: 1987, BOR: 2004, OCO: 1996, BEA: 2005, PER: 1990, BOT: 1989 };
+CR_JUNIORS.forEach(j => PERSONA[j[1]] = j.slice(5));
+let CR_SK = null;   // career mode: each driver's current skill (they improve and decline over the seasons)
+const personaOf = code => { const a = PERSONA[code] || SERIES_PERSONA[code] || [0.85, 0.7, 0.7, 0.85, 1]; return { skill: (CR_SK && CR_SK[code]) || a[0], agg: a[1], def: a[2], cons: a[3], tyre: a[4] }; };
 let CAR_NUMS = [4, 81, 16, 44, 3, 6, 63, 12, 14, 18, 10, 43, 23, 55, 30, 41, 27, 5, 31, 87, 11, 77];
 let TEAM_MAP = DRIVERS.map((_, i) => Math.floor(i / 2));
 const teamIdxOf = di => TEAM_MAP[di];
@@ -83,7 +97,7 @@ function applySeries(id) {
   }
   // teams can run two or three cars: the driver list says which team each driver is in
   FIXED_TEAMS = SER.id === 'f1' ? DRIVERS.map((_, i) => Math.floor(i / 2)) : SER.drivers.map((d, i) => d[4] ?? Math.floor(i / 2)); TEAM_MAP = FIXED_TEAMS.slice();
-  builtFor = -1;
+  builtFor = -1; crSync();
   if (champMode()) { const cal = calIdx(); if (!cal.includes(settings.track)) settings.track = cal[0]; }
 }
 // the class (physics, model, sound) a car races in
@@ -297,9 +311,11 @@ async function redeemVip(raw) {
 }
 const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 // 100 = right on the limit and slightly over it (they rely on kerbs and run-off); 75 ≈ old Hard
-const aiPace = s => 0.8 + 0.225 * Math.pow(clamp(s, 0, 100) / 100, 0.75);
+// 101-200: beyond human. They stay on the limit (pace) but get ever more grip, braking and power (aiBoost)
+const aiPace = s => 0.8 + 0.225 * Math.pow(clamp(s, 0, 100) / 100, 0.75) + 0.015 * clamp((s - 100) / 100, 0, 1);
+const aiPaceCap = s => 1.035 + 0.015 * clamp((s - 100) / 100, 0, 1);
 // skill 80-100 also get extra grip, braking and power so the very top is genuinely hard to beat
-const aiBoost = s => 1 + BOOST_MAX * Math.pow(clamp((s - 70) / 30, 0, 1), 2);
+const aiBoost = s => 1 + BOOST_MAX * Math.pow(clamp((s - 70) / 30, 0, 1), 2) + 0.5 * clamp((s - 100) / 100, 0, 1);
 const BOOST_MAX = 0.16;
 const GEARS = [0, 22, 33, 44, 54, 64, 74, 84, 200];
 const CAMS = ['COCKPIT', 'T-CAM', 'CHASE', 'HELMET CAM ★', 'BUMPER CAM ★', 'TV CAM ★'];   // the last three are VIP cameras
@@ -460,7 +476,7 @@ function makeField(lineup, skill) {
     const tm = TEAMS[teamIdxOf(di)], cls = retro ? pcls : mate ? basePcls : classFor(teamIdxOf(di), false);
     const c = Object.assign(makeCar({ color: mate ? colr : tm.color, accent: mate ? acc : tm.accent, helmet: ['#ffffff', '#ffcc00', '#ff4d4d', '#4da6ff'][di % 4], number: CAR_NUMS[di], compound: 'medium', model: CLASSES[cls].model, livery: mate ? myLiv : liveryFor(teamIdxOf(di)) }), { cls, spec: CR ? careerSpec(CR, mate ? CR.team : teamIdxOf(di)) : CLASSES[cls] },
       { name: DRIVERS[di][0], code: DRIVERS[di][1], team: mate ? myTeamName : tm.name, color: mate ? colr : tm.color, isPlayer: false, mate, teamIdx: mate ? myTeamIdx : teamIdxOf(di),
-        per: personaOf(DRIVERS[di][1]), pace: Math.min(1.035, aiPace(skill) * L.rating * (1 + (personaOf(DRIVERS[di][1]).skill - 0.86) * 0.03)), lateBrake: skill >= 70, rating: L.rating, boost: aiBoost(skill) });
+        per: personaOf(DRIVERS[di][1]), pace: Math.min(aiPaceCap(skill), aiPace(skill) * L.rating * (1 + (personaOf(DRIVERS[di][1]).skill - 0.86) * 0.03)), lateBrake: skill >= 70, rating: L.rating, boost: aiBoost(skill) });
     mergeCarStatic(c); addLodProxy(c); game.cars.push(c); if (mate) game.mate = c;
   });
   for (const c of game.cars) { resetState(c); c.stints = []; scene.add(c.group); }
@@ -498,6 +514,7 @@ function estimateLap(Tr, pace, prof, boost = 1, spec = CLASSES.f1) {
 
 function startWeekend() {
   if (settings.mode === 'career' && SER.id !== 'f1') { settings.series = 'f1'; applySeries('f1'); }
+  crSync();
   const champ = champMode(), tt = settings.mode === 'tt', derby = settings.mode === 'derby' && isVip();
   if (derby) { if (SER.id !== 'bus') applySeries('bus'); settings.track = TRACKS.findIndex(t => t.id === 'derbyarena'); }   // bus demolition derby in the arena
   if (champ) { const old = loadSeason(); game.season = old && !old.finished ? old : newSeason(); settings.track = calIdx()[game.season.round] ?? calIdx()[0]; }
@@ -507,7 +524,6 @@ function startWeekend() {
   const r = rng((Date.now() & 0xffff) + 1);
   let lineup = [];
   if (champ) TEAM_MAP = shuffleTeams();
-  if (settings.mode === 'career') { const C = loadCareer(); if (C) for (const di in C.seat) TEAM_MAP[di] = C.seat[di]; }
   if (champ) lineup = game.season.lineup.slice();
   else if (!tt) lineup = DRIVERS.map((d, i) => i).sort(() => r() - 0.5).slice(0, derby ? clamp(settings.opp, 7, 11) : settings.opp).map(di => ({ di, rating: 0.99 + r() * 0.02 }));
   if (!champ && !tt) TEAM_MAP = shuffleTeams(r, lineup.slice(1).map(l => l.di));
@@ -558,7 +574,7 @@ function startSession(kind) {
     const factor = { Q1: 1, Q2: 0.998, Q3: 0.996, Q: 1 }[kind];
     for (const c of entrants) {
       if (c.isPlayer || c.remote) continue;
-      const base = estimateLap(Tr, Math.min(1.04, c.pace), profOf(c, Tr), c.boost || 1, c.spec || CLASSES.f1) * factor * 1.012;
+      const base = estimateLap(Tr, Math.min(1.055, c.pace), profOf(c, Tr), c.boost || 1, c.spec || CLASSES.f1) * factor * 1.012;
       const wetPen = 1 + 0.16 * weather.average();
       const t = base * wetPen * (1 + (Math.random() - 0.5) * 0.006);
       sess.reveal.push({ c, t, at: 25 + Math.random() * (dur - 30) });
@@ -601,7 +617,7 @@ function nextQualiStep() {
   // simulate remaining sessions without the player
   while (q.idx < q.stages.length) {
     const name = q.stages[q.idx], f = { Q2: 0.998, Q3: 0.996 }[name] || 1;
-    const times = {}; q.entrants.forEach(c => times[c.code] = estimateLap(game.T, Math.min(1.04, c.pace), profOf(c, game.T), c.boost || 1, c.spec || CLASSES.f1) * f * 1.012 * (1 + (Math.random() - 0.5) * 0.006));
+    const times = {}; q.entrants.forEach(c => times[c.code] = estimateLap(game.T, Math.min(1.055, c.pace), profOf(c, game.T), c.boost || 1, c.spec || CLASSES.f1) * f * 1.012 * (1 + (Math.random() - 0.5) * 0.006));
     const ent = q.entrants.slice().sort((a, b) => times[a.code] - times[b.code]), elim = q.elim[name] || 0;
     q.results[name] = ent.map(c => ({ c, t: times[c.code] }));
     q.out = ent.slice(ent.length - elim).concat(q.out); q.entrants = ent.slice(0, ent.length - elim);
@@ -1201,7 +1217,9 @@ function aiInput(c, dt, Tr) {
   const ff = (pathHere !== null ? pitPathK(c, ahead, Tr) : Tr.rk[ahead]) * sp0 / maxYaw;
   const latErr = (pathHere !== null ? pathHere : clamp(Tr.race[c.idx] + c.laneOff, -edge, edge)) - c.lat;
   const want = clamp(ff + err * 2.2 + latErr * (pathHere !== null ? 0.12 : 0.05), -1, 1);
-  c.steer += clamp(want - c.steer, -10 * dt, 10 * dt);
+  // smooth hands: filter the wanted steering (no frame-to-frame sawing), then turn the wheel at a human rate
+  c.steerF = (c.steerF ?? want) + (want - (c.steerF ?? want)) * Math.min(1, dt * 14);
+  c.steer += clamp(c.steerF - c.steer, -6 * dt, 6 * dt);
   let target = Infinity;
   const pp = speedProfiles(Tr, c.spec || CLASSES.f1), prof = c.lateBrake ? pp[1] : pp[0];
   for (let k = 1; k <= 6; k++) target = Math.min(target, prof[(c.idx + k) % N]);
@@ -1232,8 +1250,15 @@ function aiInput(c, dt, Tr) {
   if (c.dmg.punct) target = Math.min(target, 28);
   if (pitting) { const dl = ((P.entry + P.limIn - c.idx + N) % N) * DS; target = Math.min(target, Math.sqrt(21.5 * 21.5 + 2 * 16 * dl)); }
   if (game.flag && racing()) target = Math.min(target, flagSpeed(c, Tr, target));
-  let throttle = 0, brake = 0;
-  if (c.v < target - 0.25) throttle = facing > 1.2 ? 0.4 : 1; else if (c.v > target + 0.6) brake = clamp((c.v - target) / 3, 0.3, 1); else throttle = 0.7;
+  // pedals: squeeze them in proportion to how far off the target speed the car is, and move them smoothly (no on-off stabbing)
+  const dv = target - c.v; let thrW = 0, brkW = 0;
+  if (dv > -0.4) thrW = facing > 1.2 ? 0.4 : clamp(0.62 + dv * 0.2, 0.3, 1);
+  else if (dv < -1) brkW = clamp(-dv / 4, 0.25, 1);
+  else thrW = 0.15;
+  c.aiThr = c.aiThr ?? 0; c.aiBrk = c.aiBrk ?? 0;
+  c.aiBrk += clamp(brkW - c.aiBrk, -5 * dt, (brkW > 0.6 ? 14 : 7) * dt);
+  c.aiThr += clamp((brkW > 0 ? 0 : thrW) - c.aiThr, -10 * dt, 3.5 * dt);
+  const brake = c.aiBrk > 0.03 ? c.aiBrk : 0, throttle = brake ? 0 : c.aiThr;
   return { throttle, brake, steer: c.steer };
 }
 
@@ -3021,12 +3046,87 @@ const CAREER_KEY = 'apexgp-career';
 const CAREER_BASE = [[93, 93, 92, 90], [90, 89, 88, 84], [89, 90, 89, 86], [94, 91, 91, 91], [86, 80, 81, 80], [93, 75, 76, 82], [93, 80, 82, 85], [89, 79, 80, 84], [84, 78, 79, 78], [90, 77, 78, 83], [90, 72, 73, 76]];
 const CAREER_BUDGET = [1, 1, 0.95, 1, 0.95, 0.8, 0.85, 0.75, 0.9, 0.7, 0.85];
 const CR_STATS = [['e', 'Engine', 'Top speed and acceleration'], ['a', 'Aerodynamics', 'Cornering grip'], ['c', 'Chassis', 'Braking and handling'], ['r', 'Reliability', 'Fewer mechanical failures']];
-const loadCareer = () => store.json(CAREER_KEY, null);
+const loadCareer = () => { const C = store.json(CAREER_KEY, null); if (C && !C.w) { C.w = crMigrate(C); store.set(CAREER_KEY, JSON.stringify(C)); } return C; };
+/* the career "world": a pool of every driver (F1 grid, reserves, juniors, and new rookies each year),
+   their current skills, and the 22 seats (seat k belongs to team k>>1; -1 is you) */
+function crFreshWorld() {
+  const pool = F1_GRID.drivers.map((d, i) => [d[0], d[1], F1_GRID.nums[i], CR_BORN[d[1]] || 1998, 2026]).concat(CR_JUNIORS.map(j => j.slice(0, 5)));
+  const sk = {}; pool.forEach(d => sk[d[1]] = PERSONA[d[1]] ? PERSONA[d[1]][0] : 0.78);
+  return { pool, sk, grid: F1_GRID.drivers.map((_, i) => i), ret: {}, news: [] };
+}
+function crMigrate(C) {   // careers saved before the driver market existed
+  const W = crFreshWorld();
+  if (C.out !== undefined) W.grid[C.out] = -1;
+  for (const di in C.seat || {}) if (+di !== C.mate) { const a = W.grid.indexOf(+di), b = W.grid.indexOf(C.mate); if (a >= 0 && b >= 0) { W.grid[a] = C.mate; W.grid[b] = +di; } }
+  return W;
+}
+const crFree = (W, year) => W.pool.map((_, i) => i).filter(i => !W.grid.includes(i) && !W.ret[W.pool[i][1]] && W.pool[i][4] <= year);
+const crSeatsOf = (W, t) => [W.grid[t * 2], W.grid[t * 2 + 1]];
+const crAge = (W, i, year) => year - W.pool[i][3];
+// career mode uses its own driver list and seats; any other mode gets the real 2026 grid back
+function crSync() {
+  if (SER.id !== 'f1') { CR_SK = null; return; }
+  const C = settings.mode === 'career' ? loadCareer() : null;
+  if (C && C.w) {
+    const W = C.w; DRIVERS = W.pool; CAR_NUMS = W.pool.map(d => d[2]); CR_SK = W.sk;
+    FIXED_TEAMS = W.pool.map((_, i) => { const k = W.grid.indexOf(i); return k < 0 ? -1 : k >> 1; });
+  } else { DRIVERS = F1_GRID.drivers; CAR_NUMS = F1_GRID.nums; CR_SK = null; FIXED_TEAMS = DRIVERS.map((_, i) => Math.floor(i / 2)); }
+  TEAM_MAP = FIXED_TEAMS.slice();
+}
+/* the off-season: drivers age (young ones improve, veterans fade), some retire, new rookies appear, and teams change drivers */
+function crOffSeason(C) {
+  const W = C.w, Y = C.year + 1, news = [], nm = i => W.pool[i][0], rank = crRank(C), r = Math.random;
+  W.pool.forEach((d, i) => {
+    const age = Y - d[3]; if (W.ret[d[1]]) return;
+    const dv = age <= 22 ? 0.01 + r() * 0.02 : age <= 25 ? r() * 0.015 : age <= 31 ? -0.005 + r() * 0.013 : age <= 35 ? -r() * 0.012 : -0.008 - r() * 0.012;
+    W.sk[d[1]] = clamp(+(W.sk[d[1]] + dv).toFixed(3), 0.62, 0.99);
+  });
+  // retirements: veterans, and drivers left without a seat for too long
+  W.grid.forEach((i, k) => {
+    if (i < 0) return; const age = Y - W.pool[i][3];
+    if (age >= 36 && r() < 0.12 + (age - 36) * 0.13) { W.ret[W.pool[i][1]] = C.year; W.grid[k] = null; news.push('👋 ' + nm(i) + ' retires from F1 at ' + age); }
+  });
+  W.pool.forEach((d, i) => { if (!W.grid.includes(i) && !W.ret[d[1]] && d[4] < C.year && Y - d[3] >= 31 && r() < 0.5) W.ret[d[1]] = C.year; });
+  // two new rookies from the junior series every year
+  const FN = ['Mateo', 'Luca', 'Noah', 'Kai', 'Elias', 'Theo', 'Rafael', 'Oskar', 'Hugo', 'Jonah', 'Felix', 'Tomas', 'Leon', 'Ruben', 'Nico', 'Aiden', 'Emil', 'Marco', 'Sami', 'Kenta'];
+  const LN = ['Varga', 'Lindqvist', 'Moreau', 'Okafor', 'Castell', 'Brandt', 'Ferreira', 'Halloran', 'Kowal', 'Sato', 'Novak', 'Delacroix', 'Rinaldi', 'Ashford', 'Mendez', 'Haugen', 'Petrov', 'Calloway', 'Ibarra', 'Wexley'];
+  for (let n = 0; n < 2; n++) {
+    const ln = LN[Math.floor(r() * LN.length)], name = FN[Math.floor(r() * FN.length)] + ' ' + ln;
+    let code = ln.slice(0, 3).toUpperCase(), q = 0; while (W.pool.some(d => d[1] === code)) code = ln.slice(0, 2).toUpperCase() + String.fromCharCode(65 + q++);
+    let num = 2 + Math.floor(r() * 97); while (W.pool.some(d => d[2] === num && !W.ret[d[1]])) num = 2 + Math.floor(r() * 97);
+    W.pool.push([name, code, num, Y - 18 - Math.floor(r() * 2), Y]); W.sk[code] = +(0.72 + r() * 0.07).toFixed(3);
+    news.push('🌟 New junior: ' + name + ' (' + Math.round(W.sk[code] * 100) + ')');
+  }
+  const val = i => W.sk[W.pool[i][1]] + (Y - W.pool[i][3] <= 23 ? 0.012 : 0);
+  // empty seats go to the best driver available, best teams first
+  for (const t of rank) for (let k = t * 2; k <= t * 2 + 1; k++) if (W.grid[k] === null) {
+    const f = crFree(W, Y).sort((a, b) => val(b) - val(a))[0]; if (f === undefined) continue;
+    W.grid[k] = f; news.push('✍️ ' + TEAMS[t].name + ' sign ' + nm(f));
+  }
+  // teams drop a weak driver when a clearly better one is free (not your own team: you choose your teammate)
+  let swaps = 0;
+  for (const t of rank.slice().reverse()) {
+    if (swaps >= 3 || t === C.team) continue;
+    const seats = [t * 2, t * 2 + 1].filter(k => W.grid[k] >= 0).sort((a, b) => val(W.grid[a]) - val(W.grid[b])), k = seats[0]; if (k === undefined) continue;
+    const f = crFree(W, Y).sort((a, b) => val(b) - val(a))[0];
+    if (f !== undefined && val(f) > val(W.grid[k]) + 0.025) { news.push('🔁 ' + TEAMS[t].name + ': ' + nm(f) + ' replaces ' + nm(W.grid[k])); W.grid[k] = f; swaps++; }
+  }
+  // top teams poach the stars of slower teams
+  let poach = 0;
+  for (const t of rank.slice(0, 4)) {
+    if (poach >= 2 || t === C.team) continue;
+    const mine = [t * 2, t * 2 + 1].filter(k => W.grid[k] >= 0).sort((a, b) => W.sk[W.pool[W.grid[a]][1]] - W.sk[W.pool[W.grid[b]][1]])[0]; if (mine === undefined) continue;
+    let best = -1, bv = W.sk[W.pool[W.grid[mine]][1]] + 0.03;
+    W.grid.forEach((i, k) => { const tk = k >> 1; if (i >= 0 && tk !== C.team && rank.indexOf(tk) > rank.indexOf(t) && W.sk[W.pool[i][1]] > bv) { bv = W.sk[W.pool[i][1]]; best = k; } });
+    if (best >= 0) { const a = W.grid[mine]; news.push('🚀 ' + nm(W.grid[best]) + ' moves up to ' + TEAMS[t].name + ', ' + nm(a) + ' goes to ' + TEAMS[best >> 1].name); W.grid[mine] = W.grid[best]; W.grid[best] = a; poach++; }
+  }
+  W.news = news;
+}
 const saveCareer = C => store.set(CAREER_KEY, JSON.stringify(C));
 const crOverall = v => v.e * 0.3 + v.a * 0.4 + v.c * 0.3;
 const crRank = C => C.car.map((v, t) => [t, crOverall(v)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
 const crCost = v => Math.round(8 + Math.max(0, v - 70) * 0.4);
-const crDrv = di => Math.round(personaOf(DRIVERS[di][1]).skill * 100);
+const crDrv = (di, W) => W ? Math.round(W.sk[W.pool[di][1]] * 100) : Math.round(personaOf(DRIVERS[di][1]).skill * 100);
 const crAim = k => ['Win the championship', 'Win the championship', 'Win races', 'Podiums', 'Regular points', 'Regular points', 'Points finishes', 'Points finishes', 'Fight for points', 'Beat the backmarkers', 'Escape last place'][k] || 'Points finishes';
 function careerSpec(C, t) {
   const v = C.car[t] || { e: 85, a: 85, c: 85, r: 85 }, b = CLASSES.f1;
@@ -3035,7 +3135,7 @@ function careerSpec(C, t) {
 const careerNeedsSetup = () => { const C = loadCareer(), s = loadSeason(); return !C || C.offers || (s && s.finished); };
 function careerStartLabel() { const C = loadCareer(), s = loadSeason(); if (!C) return 'Start your career'; if (careerNeedsSetup()) return 'Season review & offers'; return 'Start Round ' + ((s ? s.round : 0) + 1) + (s ? '' : ' · ' + C.year); }
 function careerNewSeason() {
-  const C = loadCareer(), lineup = [{ di: C.mate, rating: 1 }].concat(DRIVERS.map((_, i) => i).filter(i => i !== C.mate && i !== C.out).map(di => ({ di, rating: 1 })));
+  crSync(); const C = loadCareer(), lineup = [{ di: C.mate, rating: 1 }].concat(C.w.grid.filter(i => i !== null && i >= 0 && i !== C.mate).map(di => ({ di, rating: 1 })));
   const s = { round: 0, laps: C.laps, ai: C.ai, opp: lineup.length, lineup, pts: { YOU: 0 }, finished: false, year: C.year };
   lineup.forEach(l => s.pts[DRIVERS[l.di][1]] = 0);
   saveSeason(s); return s;
@@ -3101,7 +3201,7 @@ function careerSeasonEnd(s) {
   const mateD = drivers.findIndex(d => d.code === DRIVERS[C.mate][1]) + 1, my = drivers[me - 1] || { w: 0, pod: 0, pts: 0 };
   C.rep = clamp(C.rep + (expect - tp) * 4 + (me <= 3 ? 10 : 0) + (me === 1 ? 10 : 0) + (me < mateD ? 6 : -6) + my.w * 2, 5, 100);
   C.hist.push({ year: C.year, team: C.team, pos: me, pts: my.pts, w: my.w, pod: my.pod, tp, champ: me === 1 });
-  C.offers = true; saveCareer(C);
+  crOffSeason(C); C.offers = true; saveCareer(C); crSync();
 }
 /* ---- career screens: pick a team (first season, or from your offers), then your teammate; car development ---- */
 let crUi = { step: 'team', team: -1 };
@@ -3110,39 +3210,44 @@ function careerOpen(step) {
   crUi = { step: step || (C && !C.offers && !careerNeedsSetup() ? 'dev' : 'team'), team: -1 };
   careerRender(); $('careerUI').classList.remove('hidden');
 }
-function careerTeamsInfo(C) {
+function careerTeamsInfo(C, W) {
   const cars = C ? C.car : CAREER_BASE.map(v => ({ e: v[0], a: v[1], c: v[2], r: v[3] }));
   const order = cars.map((v, t) => [t, crOverall(v)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   return TEAMS.map((T, t) => {
-    const rank = order.indexOf(t), need = Math.max(0, 80 - rank * 6), drv = DRIVERS.map((_, i) => i).filter(i => FIXED_TEAMS[i] === t);
+    const rank = order.indexOf(t), need = Math.max(0, 80 - rank * 6), drv = crSeatsOf(W, t).filter(i => i !== null);
     const offer = !C || !C.hist.length ? true : t === C.team ? C.rep >= 25 : C.rep >= need;
     return { t, T, v: cars[t], rank, need, drv, offer };
   });
 }
 function careerRender() {
-  const C = loadCareer(), box = $('crBody'), bar = (v, col) => '<span class="crBar"><i style="width:' + clamp((v - 65) / 35 * 100, 3, 100) + '%;background:' + (col || 'var(--acc)') + '"></i></span>';
+  const C = loadCareer(), W = C ? C.w : (crUi.w = crUi.w || crFreshWorld()), Y = C ? (C.offers ? C.year + 1 : C.year) : 2026, box = $('crBody'), bar = (v, col) => '<span class="crBar"><i style="width:' + clamp((v - 65) / 35 * 100, 3, 100) + '%;background:' + (col || 'var(--acc)') + '"></i></span>';
   if (crUi.step === 'team') {
     const last = C && C.hist.length ? C.hist[C.hist.length - 1] : null;
     $('crTitle').textContent = C && C.offers ? 'Season ' + C.year + ' review · choose your team for ' + (C.year + 1) : 'Career · choose your team';
     let html = '';
     if (last) html += '<div class="crReview">' + (last.champ ? '🏆 <b>WORLD CHAMPION!</b> ' : '') + 'You finished <b>P' + last.pos + '</b> with ' + last.pts + ' pts (' + last.w + ' wins, ' + last.pod + ' podiums). ' + esc(TEAMS[last.team].name) + ' were P' + last.tp + ' in the constructors. Reputation now <b>' + Math.round(C.rep) + '</b>/100.</div>';
-    html += '<div class="crTeams">' + careerTeamsInfo(C && C.offers ? C : null).map(I => {
+    if (C && C.offers && C.w.news && C.w.news.length) html += '<details class="crNews" open><summary>Driver market for ' + (C.year + 1) + '</summary>' + C.w.news.map(n => '<div>' + esc(n) + '</div>').join('') + '</details>';
+    html += '<div class="crTeams">' + careerTeamsInfo(C && C.offers ? C : null, W).map(I => {
       const ov = crOverall(I.v), b = CAREER_BUDGET[I.t];
       return '<button class="crTeam' + (I.offer ? '' : ' off') + '" data-t="' + I.t + '"><span class="crStripe" style="background:' + I.T.color + '"></span><b>' + esc(I.T.name) + '</b>' +
         '<small>Car ' + (I.rank + 1) + getOrd(I.rank + 1) + ' ' + bar(ov, I.T.color) + '</small>' +
         '<small>Budget: ' + (b >= 0.95 ? 'Big' : b >= 0.85 ? 'Medium' : 'Small') + ' · Goal: ' + crAim(I.rank) + '</small>' +
-        '<small>' + I.drv.map(d => esc(DRIVERS[d][0]) + ' ' + crDrv(d)).join(' · ') + '</small>' +
+        '<small>' + I.drv.map(d => d < 0 ? '<b>You</b>' : esc(W.pool[d][0]) + ' ' + crDrv(d, W)).join(' · ') + '</small>' +
         (I.offer ? (C && C.offers && I.t === C.team ? '<em>Contract extension offered</em>' : C && C.offers ? '<em>Offer on the table</em>' : '') : '<em class="no">Needs reputation ' + I.need + '</em>') + '</button>';
     }).join('') + '</div>';
     box.innerHTML = html;
     box.querySelectorAll('.crTeam').forEach(b => b.onclick = () => { if (b.classList.contains('off')) return; crUi.team = +b.dataset.t; crUi.step = 'mate'; careerRender(); });
   } else if (crUi.step === 'mate') {
-    const t = crUi.team, T = TEAMS[t], own = DRIVERS.map((_, i) => i).filter(i => FIXED_TEAMS[i] === t), others = DRIVERS.map((_, i) => i).filter(i => FIXED_TEAMS[i] !== t).sort((a, b) => crDrv(b) - crDrv(a));
-    $('crTitle').textContent = esc(T.name) + ' · choose your teammate';
-    const row = (di, note) => '<button class="crDrv" data-d="' + di + '"><b>' + esc(DRIVERS[di][0]) + '</b><span>' + note + '</span><span class="crRate">' + crDrv(di) + bar(crDrv(di) - 10 + 10, '#22c55e') + '</span></button>';
-    box.innerHTML = '<p class="crHelp">You take one of the two seats. Keep one of ' + esc(T.name) + "'s drivers, or sign someone from another team (their old team gets the driver you replace).</p>" +
-      '<h4>' + esc(T.name) + ' drivers</h4>' + own.map(di => row(di, 'Current ' + esc(T.name) + ' driver')).join('') +
-      '<h4>Sign from another team</h4>' + others.map(di => row(di, esc(TEAMS[FIXED_TEAMS[di]].name))).join('') + '<button class="btn" id="crBack" style="margin-top:8px">‹ Back to teams</button>';
+    const t = crUi.team, T = TEAMS[t], own = crSeatsOf(W, t).filter(i => i !== null && i >= 0);
+    const others = W.grid.filter(i => i !== null && i >= 0 && !own.includes(i)).sort((a, b) => crDrv(b, W) - crDrv(a, W));
+    const free = crFree(W, Y).sort((a, b) => crDrv(b, W) - crDrv(a, W));
+    $('crTitle').textContent = T.name + ' · choose your teammate';
+    const row = (di, note) => '<button class="crDrv" data-d="' + di + '"><b>' + esc(W.pool[di][0]) + '</b><span>' + note + ' · age ' + crAge(W, di, Y) + '</span><span class="crRate">' + crDrv(di, W) + bar(crDrv(di, W), '#22c55e') + '</span></button>';
+    box.innerHTML = '<p class="crHelp">You take one of the two seats. Keep one of ' + esc(T.name) + "'s drivers, sign someone from another team (their old team gets the driver you replace), or give a junior their F1 debut. Young drivers improve every season; veterans slow down and retire.</p>" +
+      '<h4>' + esc(T.name) + ' drivers</h4>' + (own.length ? own.map(di => row(di, 'Current ' + esc(T.name) + ' driver')).join('') : '<p class="crHelp">No drivers under contract.</p>') +
+      '<h4>Sign from another team</h4>' + others.map(di => row(di, esc(TEAMS[W.grid.indexOf(di) >> 1].name))).join('') +
+      '<h4>Juniors, reserves and free agents</h4>' + (free.length ? free.map(di => row(di, W.pool[di][4] >= Y ? '🌟 Rookie' : crAge(W, di, Y) <= 23 ? 'Junior driver' : 'Reserve / free agent')).join('') : '<p class="crHelp">Nobody available.</p>') +
+      '<button class="btn" id="crBack" style="margin-top:8px">‹ Back to teams</button>';
     box.querySelectorAll('.crDrv').forEach(b => b.onclick = () => careerSign(t, +b.dataset.d));
     $('crBack').onclick = () => { crUi.step = 'team'; careerRender(); };
   } else {
@@ -3172,15 +3277,25 @@ function careerSign(t, mate) {
     C.car = C.car.map((v, i) => { const b = CAREER_BASE[i], o = {}; ['e', 'a', 'c', 'r'].forEach((k, j) => o[k] = +(b[j] + (v[k] - b[j]) * 0.5 + (Math.random() - 0.5) * 2).toFixed(2)); return o; });
     store.del(seasonKey());
   }
-  // seats: you take one of the team's seats; signing a driver from another team sends the other one there
-  const own = DRIVERS.map((_, i) => i).filter(i => FIXED_TEAMS[i] === t), seat = {};
-  let out;
-  if (own.includes(mate)) out = own.find(i => i !== mate);
-  else { const sorted = own.slice().sort((a, b) => crDrv(a) - crDrv(b)); out = sorted[0]; const moved = sorted[1]; if (moved !== undefined) seat[moved] = FIXED_TEAMS[mate]; seat[mate] = t; }
-  Object.assign(C, { team: t, mate, out, seat });
+  // seats: you take one of the team's seats; signing a driver from another team sends one of this team's drivers there
+  if (fresh) C.w = crUi.w || crFreshWorld();
+  const W = C.w, me = W.grid.indexOf(-1), a = t * 2, b = t * 2 + 1;
+  if (me >= 0) W.grid[me] = null;
+  const own = [a, b].filter(k => W.grid[k] !== null && W.grid[k] >= 0);
+  if (own.some(k => W.grid[k] === mate)) { const so = W.grid[a] === mate ? b : a; W.grid[so] = -1; }
+  else {
+    const from = W.grid.indexOf(mate), sorted = own.slice().sort((x, y) => crDrv(W.grid[y], W) - crDrv(W.grid[x], W));
+    if (from >= 0) W.grid[from] = sorted.length ? W.grid[sorted[0]] : null;   // the better of this team's drivers takes the seat your teammate left
+    W.grid[a] = -1; W.grid[b] = mate;
+  }
+  // any empty seat (like the one you left) goes to the best driver available
+  W.grid.forEach((i, k) => { if (i !== null) return; const f = crFree(W, C.year + (fresh ? 0 : 0)).filter(x => x !== mate).sort((x, y) => crDrv(y, W) - crDrv(x, W))[0]; W.grid[k] = f === undefined ? null : f; });
+  W.news = [];
+  Object.assign(C, { team: t, mate }); delete C.seat; delete C.out;
   saveCareer(C);
   $('careerUI').classList.add('hidden');
-  radio('Welcome to ' + TEAMS[t].name + '! Your teammate is ' + DRIVERS[mate][0] + '.', 'good', 6);
+  crUi.w = null; crSync();
+  radio('Welcome to ' + TEAMS[t].name + '! Your teammate is ' + C.w.pool[mate][0] + '.', 'good', 6);
   refreshMenu();
 }
 
@@ -3371,6 +3486,7 @@ function ocSubmitResults(rows) {
 
 /* ---------------- Menu ---------------- */
 function refreshMenu() {
+  crSync();
   if (!isVip()) { if (seriesVip(settings.series)) { settings.series = 'f1'; applySeries('f1'); } if (modeVip(settings.mode)) settings.mode = 'race'; if (settings.champType === 'custom') settings.champType = 'real'; }
   document.querySelectorAll('.seg[data-opt="series"] button').forEach(b => b.classList.toggle('locked', !isVip() && seriesVip(b.dataset.v)));
   document.querySelectorAll('.seg[data-opt="mode"] button').forEach(b => b.classList.toggle('locked', !isVip() && modeVip(b.dataset.v)));
@@ -3417,7 +3533,7 @@ function refreshMenu() {
   $('tiName').textContent = d.name; $('tiBlurb').textContent = d.loc + ' · ' + (d.type === 'street' ? 'Street circuit · ' : 'Permanent circuit · ') + d.blurb;
   const on = document.querySelector('.tcard.on'); if (on) on.scrollIntoView({ block: 'nearest' });
 }
-function aiLabel(s) { return s < 20 ? 'Rookie' : s < 40 ? 'Amateur' : s < 60 ? 'Club racer' : s < 75 ? 'Pro' : s < 90 ? 'Elite: brakes late' : 'Legend: right on the limit'; }
+function aiLabel(s) { return s > 175 ? 'Alien: nobody beats these' : s > 150 ? 'Superhuman' : s > 125 ? 'Beyond F1' : s > 100 ? 'Better than the best' : s < 20 ? 'Rookie' : s < 40 ? 'Amateur' : s < 60 ? 'Club racer' : s < 75 ? 'Pro' : s < 90 ? 'Elite: brakes late' : 'Legend: right on the limit'; }
 function showLoading(on) { $('loading').classList.toggle('hidden', !on); }
 function withLoading(fn) { showLoading(true); setTimeout(() => { try { fn(); } finally { showLoading(false); } }, 30); }
 /* custom championship: the picked track ids per series */
@@ -3552,7 +3668,7 @@ function initMenu() {
   $('mpLeave').onclick = async () => { game.ocPending = null; mpRandom = false; clearTimeout(mpAutoT); mpAutoT = null; await net.leave(); renderRoom(); refreshStartBtn(); mpStatus(''); };
   $('champFullBtn').onclick = $('seasonView').onclick = showChampFull;
   $('careerDevBtn').onclick = () => careerOpen('dev'); $('careerStandBtn').onclick = showChampFull; $('crClose').onclick = () => $('careerUI').classList.add('hidden');
-  $('careerQuit').onclick = () => { if (!confirm('Retire from your career? Your career and its current season are deleted.')) return; store.del(CAREER_KEY); store.del(seasonKey()); refreshMenu(); };
+  $('careerQuit').onclick = () => { if (!confirm('Retire from your career? Your career and its current season are deleted.')) return; store.del(CAREER_KEY); store.del(seasonKey()); crSync(); refreshMenu(); };
   $('cfClose').onclick = () => $('champFull').classList.add('hidden');
   document.querySelectorAll('#cfTabs button').forEach(b => b.onclick = () => { champTab = b.dataset.t; showChampFull(); });
   $('newSeason').onclick = () => { store.del(seasonKey()); refreshMenu(); withLoading(() => buildTrack(settings.track)); };
@@ -3682,7 +3798,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=room29e');
+await loadCarModel('js/car.bin?v=room29f');
 initMenu();
 requestAnimationFrame(frame);
 
