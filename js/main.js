@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29h';
-import { World } from './world.js?v=room29h';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29h';
-import { Sound } from './audio.js?v=room29h';
-import { Particles, Skids, Fireworks } from './fx.js?v=room29h';
-import { Weather } from './weather.js?v=room29h';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29h';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29h';
-import { Net, newCode, loadTurn } from './net.js?v=room29h';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29h';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29h';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29h';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29i';
+import { World } from './world.js?v=room29i';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29i';
+import { Sound } from './audio.js?v=room29i';
+import { Particles, Skids, Fireworks } from './fx.js?v=room29i';
+import { Weather } from './weather.js?v=room29i';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29i';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29i';
+import { Net, newCode, loadTurn } from './net.js?v=room29i';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29i';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29i';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29i';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -86,6 +86,10 @@ const calIdx = () => { const s = champMode() && loadSeason(); return s && s.cal 
 const champMode = () => settings.mode === 'champ' || settings.mode === 'career';   // career seasons run on the championship code
 const buildingCustom = () => { if (settings.mode !== 'champ' || settings.champType !== 'custom') return false; const s = loadSeason(); return !s || s.finished; };
 /* a season's own rules (custom seasons store quali / weather / damage), otherwise the menu settings */
+/* how likely 'random' weather brings rain, by track: never in the desert, more often where it really rains a lot, rare elsewhere */
+const RAIN_NEVER = new Set(['sakhir', 'jeddah', 'lusail', 'abudhabi', 'lasvegas', 'rsaudi', 'derbyarena', 'kartdome']);
+const RAIN_WET = new Set(['spa', 'silverstone', 'saopaulo', 'jacarepagua', 'sepang', 'singapore', 'nurburgring', 'nordschleife', 'zandvoort', 'montreal', 'rjapan', 'restonia', 'rfinland', 'rsweden', 'london', 'macau']);
+const rainChance = T => { const id = T && T.def ? T.def.id : ''; return RAIN_NEVER.has(id) ? 0 : RAIN_WET.has(id) ? 0.3 : 0.15; };
 const rule = k => (champMode() && game.season && game.season[k] !== undefined) ? game.season[k] : settings[k];
 function applySeries(id) {
   SER = SERIES[id] || SERIES.f1;
@@ -536,6 +540,7 @@ function startWeekend() {
   game.lapEst = estimateLap(Tr, aiPace(game.skill), null, 1, CLASSES[SER.cls]);
   game.record = recordFor(Tr); game.fastest = Infinity;
   game.wxMode = tt ? 'dry' : mySky() === 'storm' ? 'wet' : rule('weather');
+  if (game.wxMode === 'random' && rainChance(Tr) === 0) game.wxMode = 'dry';   // no rain in the desert
   $('menu').classList.add('hidden'); $('results').classList.add('hidden'); $('pause').classList.add('hidden'); $('hud').classList.remove('hidden');
   buildMinimap(Tr);
   audio.init();
@@ -567,7 +572,7 @@ function startSession(kind) {
   game.drsCross = Tr.drs.map(() => ({}));
   const quali = kind !== 'tt' && kind !== 'race';
   const dur = quali ? game.lapEst * 3.2 : game.lapEst * 30;
-  weather.setup(Tr, game.wxMode, dur, game.seed + (quali ? 11 : 0));
+  weather.setup(Tr, game.wxMode, dur, game.seed + (quali ? 11 : 0), rainChance(Tr));
   for (const c of game.cars) { const keep = c.stints; resetState(c); c.stints = []; c.active = c.isPlayer; c.group.visible = c.isPlayer; }
   const wetStart = weather.average() > 0.3;
   setTyres(p, wetStart ? (weather.average() > 0.6 ? 'wet' : 'inter') : 'soft');
@@ -661,7 +666,7 @@ function forecastText() {
 function showStrategy() {
   // prepare race weather now so the forecast is meaningful
   game.session = 'race-prep';
-  weather.setup(game.T, game.wxMode, game.lapEst * game.laps, game.seed + 99);
+  weather.setup(game.T, game.wxMode, game.lapEst * game.laps, game.seed + 99, rainChance(game.T));
   const opts = strategyOptions(), box = $('stratCards');
   $('stratSub').textContent = game.T.def.name + ' · ' + game.laps + ' laps · Grid P' + (game.grid.indexOf(game.player) + 1) + ' of ' + game.grid.length;
   $('stratWx').textContent = forecastText() + (game.laps >= 5 && weather.average() < 0.3 ? ' Rule: dry races need two different dry compounds.' : '');
@@ -1210,7 +1215,23 @@ function aiInput(c, dt, Tr) {
   const pathAhead = pitPathLat(c, ti, Tr), pathHere = pitPathLat(c, c.idx, Tr);
   if (pathAhead !== null) off = pathAhead;
   const wide = pathHere !== null || pathAhead !== null ? 0 : Math.abs(c.lat) - (W - 0.5);   // on a pit road: not running wide
-  if (wide > 0) off -= Math.sign(c.lat) * Math.min(3, wide * 2);
+  // rejoining safely: off the track (ran wide) or turned round after a spin, look behind before coming back on.
+  // While a car is coming, hold the line along the edge (or sit still if spun); then come back onto the track at
+  // its edge and drift over to the racing line gradually, instead of cutting straight across in front of traffic.
+  const spun = Math.abs(angDiff(Math.atan2(Tr.tx[c.idx], Tr.tz[c.idx]), c.h)) > 1.3 && Math.abs(c.v) < 12;
+  c.rejoinWait = false;
+  if (racing() && !c.pit && (wide > 0.6 || spun)) {
+    c.rejoinT = (c.rejoinT || 0) + dt;
+    if (c.rejoinT < 5) for (const o of game.cars) {   // never wait more than a few seconds (heavy traffic)
+      if (o === c || !o.active || o.dnf || o.pit || o.inPitRoad || o.finished) continue;
+      const gap = (c.prog - o.prog) * DS, closing = o.v - c.v;   // metres the other car is behind us
+      if (gap < -6 || gap > 150) continue;
+      if (gap < 10 || (closing > 1 && gap / closing < 2.8)) { c.rejoinWait = true; break; }
+    }
+    // when it comes back on, start from the edge it is at, not the racing line
+    c.laneTarget = c.laneOff = clamp(Math.sign(c.lat) * (W - 1.6) - Tr.race[c.idx], -2 * W, 2 * W); c.blockT = Math.max(c.blockT, 1.5);
+  } else c.rejoinT = 0;
+  if (wide > 0) off = c.rejoinWait ? clamp(c.lat, -(W + 6), W + 6) : Math.sign(c.lat) * (W - 1.6);
   let tgtH = Math.atan2(Tr.px[ti] + Tr.nx[ti] * off - c.x, Tr.pz[ti] + Tr.nz[ti] * off - c.z);
   // after a spin, line the car back up with the track before going again
   const trackH = Math.atan2(Tr.tx[c.idx], Tr.tz[c.idx]), facing = Math.abs(angDiff(trackH, c.h));
@@ -1250,6 +1271,7 @@ function aiInput(c, dt, Tr) {
   if (c.mistT > 0) target *= 1.06;
   if (c.lockFx > 0) c.lockFx -= dt;
   if (wide > 0) target = Math.min(target, Math.max(14, Tr.vprof[c.idx] * (1 - Math.min(0.35, wide * 0.05))));   // ran wide: ease off and rejoin, never brake to a standstill
+  if (c.rejoinWait) target = Math.min(target, spun ? 0 : Math.max(12, Tr.vprof[c.idx] * 0.55));   // traffic coming: wait for the gap
   if (c.surf >= 3) target = Math.min(target, 35);
   if (c.dmg.punct) target = Math.min(target, 28);
   if (pitting) { const dl = ((P.entry + P.limIn - c.idx + N) % N) * DS; target = Math.min(target, Math.sqrt(21.5 * 21.5 + 2 * 16 * dl)); }
@@ -1689,7 +1711,7 @@ function onPlayerFinish() {
   if (willBeChampion()) {
     flashMsg('WORLD CHAMPION!', 5, (p.finishOrder === 1 ? 'Race win · ' : 'P' + positionOf(p) + ' · ') + fmt(p.finishTime));
     radio(champCall(), 'good', 9);
-    game.champ = { t: 0 }; game.resultsAt = game.raceTime + 27;
+    game.champ = { t: 0 }; game.resultsAt = game.raceTime + 27; game.season.titleWon = game.season.round;   // once per season (saved with the season)
     return;
   }
   flashMsg(p.finishOrder === 1 ? 'YOU WIN!' : 'FINISHED P' + positionOf(p), 3, fmt(p.finishTime));
@@ -1728,6 +1750,7 @@ function champCall() {
 /* would the points after this race make you champion, with nobody able to catch you in the rounds left? */
 function willBeChampion() {
   const s = game.season; if (!champMode() || !s || game.mp) return false;
+  if (s.titleWon !== undefined && s.titleWon !== s.round) return false;   // already celebrated the title earlier this season
   const pts = Object.assign({}, s.pts);
   standings().forEach((c, k) => { pts[c.code] = (pts[c.code] || 0) + (!c.dnf && POINTS[k] ? POINTS[k] : 0); });
   const left = calIdx().length - (s.round + 1), tab = Object.entries(pts).sort((a, b) => b[1] - a[1]);
@@ -3156,7 +3179,22 @@ function careerMenu() {
     (s && !s.finished ? 'Round <b>' + (s.round + 1) + '</b> of ' + realCal().length + ' · ' + (s.round ? 'P' + me + ' with <b>' + (s.pts.YOU || 0) + '</b> pts' : 'season not started') + '<br>' : '') +
     'Teammate: <b>' + esc(DRIVERS[C.mate][0]) + '</b> (' + crDrv(C.mate) + ')' + (s && s.round ? ' · you lead ' + duel[0] + '–' + duel[1] : '') + '<br>' +
     'Car: <b>' + rk + getOrd(rk) + '</b> fastest on the grid · team goal: ' + crAim(CAREER_BASE.map((v, t) => [t, crOverall({ e: v[0], a: v[1], c: v[2] })]).sort((a, b) => b[1] - a[1]).findIndex(x => x[0] === C.team)) + '<br>' +
-    'R&D points: <b>' + C.rd + '</b> · reputation <b>' + Math.round(C.rep) + '</b>/100';
+    'R&D points: <b>' + C.rd + '</b> · reputation <b>' + Math.round(C.rep) + '</b>/100' + careerTotals(C, s);
+}
+/* career record: world titles, wins, podiums and points over every season (the season in progress included), plus a line per season */
+function careerTotals(C, s) {
+  const H = C.hist || [], live = { w: 0, pod: 0, pts: 0, n: 0 };
+  if (s && !s.finished) {
+    (s.results || []).forEach(R => { if (!R || !R.r) return; const me = R.r.find(x => x[0] === 'YOU'); if (!me) return; live.n++; if (me[1] === 1) live.w++; if (typeof me[1] === 'number' && me[1] <= 3) live.pod++; });
+    live.pts = (s.pts && s.pts.YOU) || 0;
+  }
+  const sum = f => H.reduce((a, h) => a + (h[f] || 0), 0);
+  const titles = H.filter(h => h.champ).length, wins = sum('w') + live.w, pods = sum('pod') + live.pod, pts = sum('pts') + live.pts;
+  const best = H.length ? Math.min(...H.map(h => h.pos)) : 0, teams = new Set(H.map(h => h.team).concat(C.team)).size;
+  let html = '<div class="crReview"><b>Career record</b><br>🏆 World titles: <b>' + titles + '</b> · Wins: <b>' + wins + '</b> · Podiums: <b>' + pods + '</b> · Points: <b>' + pts + '</b><br>' +
+    'Seasons: <b>' + (H.length + (live.n ? 1 : 0)) + '</b> · Teams: <b>' + teams + '</b>' + (best ? ' · Best championship finish: <b>P' + best + '</b>' : '');
+  if (H.length) html += '<br><small>' + H.map(h => h.year + ' ' + esc(TEAMS[h.team] ? TEAMS[h.team].name : '') + ': ' + (h.champ ? '🏆 ' : '') + 'P' + h.pos + ', ' + h.pts + ' pts, ' + h.w + ' wins, ' + h.pod + ' podiums').join('<br>') + '</small>';
+  return html + '</div>';
 }
 const getOrd = n => (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 /* reliability: each car may suffer a failure at some point in the race (players a little less often) */
@@ -3802,7 +3840,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=room29h');
+await loadCarModel('js/car.bin?v=room29i');
 initMenu();
 requestAnimationFrame(frame);
 

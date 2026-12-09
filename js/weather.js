@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeNoise, rng, clamp, smooth } from './util.js?v=room29h';
+import { makeNoise, rng, clamp, smooth } from './util.js?v=room29i';
 
 /* Rain that varies along the lap (some sections heavier than others), a per-sample
    wetness map that builds up under rain and dries out afterwards, and falling rain
@@ -19,7 +19,7 @@ export class Weather {
   }
 
   /* mode: 'dry' | 'random' | 'wet'; raceDur: expected seconds of running */
-  setup(T, mode, raceDur, seed) {
+  setup(T, mode, raceDur, seed, chance = 0.5) {   // chance: how likely 'random' weather brings rain at this track
     const N = this.N = T.N, r = rng(seed);
     this.noise = makeNoise(seed + 5);
     this.wet = new Float32Array(N); this.local = new Float32Array(N);
@@ -31,7 +31,7 @@ export class Weather {
       if (r() < 0.45) k.push({ t: raceDur * (0.7 + r() * 0.2), r: 0.05 }, { t: raceDur * 2, r: 0 });
       else k.push({ t: raceDur * 2, r: peak * 0.8 });
       this.wet.fill(Math.min(1, peak * 1.05));
-    } else if (mode === 'random' && r() < 0.5) {
+    } else if (mode === 'random' && r() < chance) {
       const start = raceDur * (0.12 + r() * 0.45), peak = 0.3 + r() * 0.6, ramp = 40 + r() * 60;
       k.push({ t: 0, r: 0 }, { t: start, r: 0 }, { t: start + ramp, r: peak });
       if (r() < 0.55) { const ease = start + ramp + raceDur * (0.15 + r() * 0.2); k.push({ t: ease, r: peak }, { t: ease + 50, r: peak * 0.3 }, { t: ease + 120, r: 0 }); }

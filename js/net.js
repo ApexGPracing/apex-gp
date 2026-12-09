@@ -7,7 +7,7 @@
      channel instead, at a lower rate.
    For local testing, ?mplocal in the URL swaps Supabase for a BroadcastChannel between tabs of one browser. */
 
-import { TURN_USER, TURN_PASS } from './config.js?v=room29h';
+import { TURN_USER, TURN_PASS } from './config.js?v=room29i';
 let ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
 // Metered TURN relay: UDP and TCP on port 80, TCP on 443, and TLS on 443 (gets through most school firewalls)
 if (TURN_USER && TURN_PASS) ICE = ICE.concat([{ urls: 'stun:stun.relay.metered.ca:80' }, ...['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'].map(urls => ({ urls, username: TURN_USER, credential: TURN_PASS }))]);
@@ -77,6 +77,10 @@ export class Net {
     this.available = this.local || !!(url && key);
     this.id = rid(); this.code = null; this.room = []; this.peers = new Map(); this.tr = null;
     this.handlers = {}; this.lastRelay = new Map(); this.lastRx = new Map();
+    this.dcRx = new Map();      // last car data that came over the direct link (not the relay), per player
+    this.heardBy = new Map();   // when each player last reported hearing us (the 'hr' list in their car data)
+    this.hrKnown = new Set();   // players whose game sends that list (older versions do not)
+    this.fastAt = 0; this.fastFrom = 0;
   }
   on(ev, fn) { this.handlers[ev] = fn; }
   emit(ev, ...a) { const f = this.handlers[ev]; if (f) f(...a); }
@@ -180,12 +184,19 @@ export class Net {
   }
   wireDC(id, peer, dc) {
     peer.dc = dc;
-    dc.onopen = () => { peer.open = true; clearTimeout(peer.timer); this.emit('peerLink', id, true); };
+    dc.onopen = () => { peer.open = true; peer.openAt = performance.now(); clearTimeout(peer.timer); this.emit('peerLink', id, true); };
     dc.onclose = () => { peer.open = false; if (this.peers.get(id) === peer) setTimeout(() => this.retry(id), 1500); };
-    dc.onmessage = e => { try { this.lastRx.set(id, performance.now()); this.emit('data', id, JSON.parse(e.data)); } catch (err) { /* bad packet */ } };
+    dc.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch (err) { return; /* bad packet */ } this.dcRx.set(id, performance.now()); this.rx(id, d); };
   }
-  retry(id) {
-    const old = this.peers.get(id); if (!old || old.open) return;
+  /* car data from a player, direct or relayed: note that we hear them, and whether they say they hear us */
+  rx(from, d) {
+    const now = performance.now(); this.lastRx.set(from, now);
+    if (d && Array.isArray(d.hr)) { this.hrKnown.add(from); if (d.hr.includes(this.id)) this.heardBy.set(from, now); }
+    this.emit('data', from, d);
+  }
+  retry(id, force = false) {
+    const old = this.peers.get(id); if (!old || (old.open && !force)) return;
+    if (force) { if (old.retryAt && Date.now() < old.retryAt) return; old.open = false; this.emit('peerLink', id, false); }
     const n = (old.tries || 0) + 1; if (n > 12 || !this.room.some(p => p.id === id)) return;   // keep trying (the relay carries the data meanwhile)
     if (old.retryAt && Date.now() < old.retryAt) return; old.retryAt = Date.now() + Math.min(8000, 1000 * n);
     clearTimeout(old.timer); try { old.pc.close(); } catch (e) { /* closed */ }
@@ -221,25 +232,52 @@ export class Net {
           if (peer.pc.remoteDescription) await peer.pc.addIceCandidate(ice); else (peer.pendingIce = peer.pendingIce || []).push(ice);
         }
       } catch (e) { /* negotiation hiccup: the relay still carries the data */ }
-    } else if (m.t === 'relay') { this.lastRx.set(m.from, performance.now()); this.emit('data', m.from, m.data); }
+    } else if (m.t === 'relay') { if (m.data && m.data.to && !m.data.to.includes(this.id)) { this.lastRx.set(m.from, performance.now()); return; } this.rx(m.from, m.data); }
     else this.emit('msg', m);
   }
 
   /* ---- sending ---- */
-  // fast data (car states): direct where connected, otherwise relayed at up to 9 Hz
+  /* fast data (car states): direct where the link really works, otherwise through the relay.
+     Every update carries 'hr', the players whose direct link is delivering to us right now, so each sender knows
+     whether its own direct link actually works (a link can work one way only: the lobby says DIRECT but nothing arrives). The relay is used
+     for players who hear us only that way, at up to 10 a second; players who have sent nothing at all (never
+     loaded in, gone) are only offered it twice a second, so one stuck player cannot flood the online service. */
   sendFast(data) {
-    const s = JSON.stringify(data), now = performance.now();
-    let needRelay = false;
+    const now = performance.now();
+    if (now - this.fastAt > 2000) this.fastFrom = now;   // a new race (or after a pause): give the links a moment
+    this.fastAt = now;
+    const hr = [];
+    for (const p of this.room) if (p.id !== this.id && now - (this.dcRx.get(p.id) || -1e9) < 1500) hr.push(p.id);
+    const s = JSON.stringify({ ...data, hr });
+    const settled = now - this.fastFrom > 3000;
+    const full = [], slow = [];
     for (const p of this.room) {
       if (p.id === this.id) continue;
       const peer = this.peers.get(p.id);
-      const fresh = now - (this.lastRx.get(p.id) || 0) < 1500;
-      if (peer && peer.open && peer.dc.readyState === 'open') { try { peer.dc.send(s); } catch (e) { needRelay = true; } if (!fresh) needRelay = true; }
-      else needRelay = true;
+      const alive = now - (this.lastRx.get(p.id) || -1e9) < 1500;                  // we hear them (any way)
+      const hearsMe = !this.hrKnown.has(p.id) || now - (this.heardBy.get(p.id) || -1e9) < 1500;   // their direct link from us works
+      const open = peer && peer.open && peer.dc && peer.dc.readyState === 'open';
+      if (open) {
+        try { peer.dc.send(s); } catch (e) { /* falls back to the relay below */ }
+        // open, they are clearly there, but our direct data is not reaching them: rebuild the link (the relay carries
+        // the data meanwhile). Only the side whose sending is broken does this, so the two do not fight over it.
+        if (settled && alive && !hearsMe && now - (peer.openAt || 0) > 3000) this.retry(p.id, true);
+      }
+      if (open && hearsMe && alive) continue;
+      (alive ? full : slow).push(p.id);
     }
-    if (needRelay && this.tr && now - (this.lastRelay.get('all') || 0) > 66 /* ~15 a second when there is no direct link */) { this.lastRelay.set('all', now); this.tr.send({ t: 'relay', from: this.id, data }); }
+    if (!this.tr || (!full.length && !slow.length)) return;
+    const gap = full.length ? 100 : 500;
+    if (now - (this.lastRelay.get('all') || 0) < gap) return;
+    this.lastRelay.set('all', now);
+    this.tr.send({ t: 'relay', from: this.id, data: { ...data, hr, to: full.length ? full.concat(slow) : slow } });
   }
   // reliable, rare messages (race start, results) always go over the signalling channel
   broadcast(type, payload) { if (this.tr) this.tr.send({ t: type, from: this.id, ...payload }); }
-  linkInfo() { const out = {}, now = performance.now(); for (const [id, p] of this.peers) out[id] = p.open && (!this.lastRx.has(id) || now - this.lastRx.get(id) < 3000); return out; }
+    // DIRECT in the room list only when the link is open and, during a race, car data really comes through it
+  linkInfo() {
+    const out = {}, now = performance.now(), racing = now - this.fastAt < 3000;
+    for (const [id, p] of this.peers) out[id] = !!p.open && (!racing || (now - Math.max(this.dcRx.get(id) || -1e9, p.openAt || 0) < 3000 && (!this.hrKnown.has(id) || now - (this.heardBy.get(id) || -1e9) < 3000)));   // both ways
+    return out;
+  }
 }
