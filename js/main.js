@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29i';
-import { World } from './world.js?v=room29i';
-import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29i';
-import { Sound } from './audio.js?v=room29i';
-import { Particles, Skids, Fireworks } from './fx.js?v=room29i';
-import { Weather } from './weather.js?v=room29i';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29i';
-import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29i';
-import { Net, newCode, loadTurn } from './net.js?v=room29i';
-import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29i';
-import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29i';
-import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29i';
+import { W, KERB, kerbHeight, DS, AI_GRIP, TRACKS, getTrack, previewPoints, locate, bankH, elevAt, pitRoad, mergeWallAt, speedProfiles } from './tracks.js?v=room29j';
+import { World } from './world.js?v=room29j';
+import { addLodProxy, setCarLod, mergeCarStatic, makeCar, disposeCar, setCompound, makeSafetyCar, loadCarModel, updateDash, addLiveMirrors, AXLE_F, AXLE_R } from './car.js?v=room29j';
+import { Sound } from './audio.js?v=room29j';
+import { Particles, Skids, Fireworks } from './fx.js?v=room29j';
+import { Weather } from './weather.js?v=room29j';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, METERED_APP, METERED_KEY } from './config.js?v=room29j';
+import { SERIES, CLASSES, SERIES_ORDER } from './series.js?v=room29j';
+import { Net, newCode, loadTurn } from './net.js?v=room29j';
+import { VIP_CODES, VIP_REVOKED } from './codes.js?v=room29j';
+import { clamp, angDiff, rng, fmt, store, setMaxAniso, smooth } from './util.js?v=room29j';
+import { OC_ON, oc, ocMe, agreedSlot, ocStandings, ocRoomCode } from './champs.js?v=room29j';
 
 const $ = id => document.getElementById(id);
 const VMAX = 100;
@@ -682,14 +682,47 @@ function showStrategy() {
   game.phase = 'idle';
 }
 
+/* AI race strategy: every car picks its own plan, shaped by the driver (kind or hard on tyres, aggressive or calm)
+   and where they start (cars at the back gamble on an alternative strategy). Stint lengths stay inside each tyre's life. */
+const AI_STRATS = [
+  // [name, stints as [compound, pit-lap fraction], weight, type]
+  ['1-stop M-H', [['medium', 0], ['hard', 0.48]], 5, 'std'], ['1-stop S-H', [['soft', 0], ['hard', 0.34]], 4, 'std'],
+  ['1-stop S-M', [['soft', 0], ['medium', 0.38]], 3, 'agg'], ['1-stop H-M', [['hard', 0], ['medium', 0.6]], 2, 'alt'],
+  ['1-stop H-S', [['hard', 0], ['soft', 0.68]], 2, 'alt'], ['1-stop M-S', [['medium', 0], ['soft', 0.64]], 2, 'alt'],
+  ['2-stop S-M-S', [['soft', 0], ['medium', 0.3], ['soft', 0.7]], 3, 'agg'], ['2-stop S-H-S', [['soft', 0], ['hard', 0.27], ['soft', 0.74]], 2, 'agg'],
+  ['2-stop M-H-S', [['medium', 0], ['hard', 0.36], ['soft', 0.76]], 2, 'std'], ['2-stop S-S-M', [['soft', 0], ['soft', 0.3], ['medium', 0.58]], 2, 'agg'],
+  ['2-stop H-M-S', [['hard', 0], ['medium', 0.45], ['soft', 0.78]], 1, 'alt'],
+];
 function aiPlan(c, L) {
-  const wetNow = weather.average();
-  if (wetNow > 0.3) return [[wetNow > 0.6 && Math.random() < 0.6 ? 'wet' : 'inter', 0]];
-  if (L < 5) return [[Math.random() < 0.6 ? 'soft' : 'medium', 0]];
-  const opts = [[['medium', 0], ['hard', Math.round(L * 0.5)]], [['soft', 0], ['hard', Math.round(L * 0.36)]], [['soft', 0], ['medium', Math.round(L * 0.45)]], [['hard', 0], ['medium', Math.round(L * 0.6)]]];
-  return opts[Math.floor(Math.random() * opts.length)].map(([cmp, lap]) => [cmp, lap ? Math.max(2, lap + Math.round((Math.random() - 0.5) * 2)) : 0]);
+  const wetNow = weather.average(), per = c.per || personaOf(c.code), r = Math.random;
+  // each driver's own calls during the race
+  const gp = game.grid ? game.grid.indexOf(c) / Math.max(1, game.grid.length - 1) : 0.5;
+  c.strat = { sc: 0.2 + per.agg * 0.45, undercut: 0.15 + per.agg * 0.5, extend: 0.2 + (1 - per.agg) * 0.4 + (per.tyre < 0.95 ? 0.2 : 0),
+    rainIn: 0.24 + r() * 0.16 - (per.cons > 0.88 ? 0.03 : 0), rainOut: 0.07 + r() * 0.09, late: 0.3 + per.agg * 0.4, name: '' };
+  if (wetNow > 0.3) { c.strat.name = 'wet'; return [[wetNow > 0.6 && r() < 0.6 ? 'wet' : 'inter', 0]]; }
+  if (L < 5) { const k = r(); c.strat.name = 'no-stop'; return [[k < 0.5 ? 'soft' : k < 0.85 ? 'medium' : 'hard', 0]]; }
+  const pool = AI_STRATS.filter(sx => sx[1].length - 1 <= (L >= 20 ? 3 : L >= 8 ? 2 : 1));
+  if (L >= 20) pool.push(['3-stop S-M-S-S', [['soft', 0], ['medium', 0.22], ['soft', 0.5], ['soft', 0.76]], 1, 'agg']);
+  const wt = sx => sx[2] * (sx[3] === 'agg' ? 0.5 + per.agg + (per.tyre > 1 ? -0.3 : 0.2) : sx[3] === 'alt' ? 0.4 + gp * 2.2 : 1) * (per.tyre < 0.95 && sx[1].length === 2 ? 1.4 : 1);
+  let tot = 0; pool.forEach(sx => tot += wt(sx)); let x = r() * tot, pick = pool[0];
+  for (const sx of pool) { x -= wt(sx); if (x <= 0) { pick = sx; break; } }
+  c.strat.name = pick[0];
+  // the pit window moves a few laps either way, earlier for drivers who are hard on their tyres
+  const shift = (r() - 0.5) * 0.12 - (per.tyre - 1) * 0.3;
+  let last = 0;
+  return pick[1].map(([cmp, f], i) => { if (!i) return [cmp, 0]; const lap = clamp(Math.round(L * (f + shift)), last + 2, L - 1); last = lap; return [cmp, lap]; });
 }
-
+// time lost making a pit stop here (lane at the limiter vs. racing past, plus the stop)
+function pitLossEst(Tr) {
+  const P = Tr.pit, len = (P.len || P.limOut + 20) * DS, avg = Tr.N * DS / Math.max(30, game.lapEst || 90);
+  return clamp(len / 22 - len / avg + 2.6, 12, 35);
+}
+const secsTo = (a, b) => Math.abs(a.prog - b.prog) * DS / Math.max(25, (a.v + b.v) / 2);
+function stratRadio(c, text) {
+  const p = game.player; if (!p || c.isPlayer || clock - (game.stratSaid || -99) < 9) return;
+  if (Math.abs(positionOf(c) - positionOf(p)) > 4 && positionOf(c) > 3) return;
+  game.stratSaid = clock; radio(text, 'info', 5);
+}
 function startRace() {
   const Tr = game.T;
   hideAllOverlays(); $('hud').classList.remove('hidden');
@@ -701,7 +734,10 @@ function startRace() {
   world.resetCrews(); placeGrid(game.grid, Tr);
   const pick = game.stratOpts[game.stratPick || 0];
   game.player.plan = pick.stints.map(s => s.slice());
-  for (const c of game.cars) { if (!c.isPlayer) c.plan = aiPlan(c, game.laps); c.planIdx = 0; setTyres(c, c.plan[0][0]); }
+  for (const c of game.cars) { if (!c.isPlayer) c.plan = aiPlan(c, game.laps); c.planIdx = 0; c.lastPitLap = -9; setTyres(c, c.plan[0][0]); }
+  { const ai = game.cars.filter(c => !c.isPlayer && c.plan); if (ai.length >= 3 && game.laps >= 5 && !game.derby) {
+    const by = n => ai.filter(c => c.plan.length - 1 === n).length, onH = ai.filter(c => c.plan[0][0] === 'hard').length, onS = ai.filter(c => c.plan[0][0] === 'soft').length;
+    setTimeout(() => { if (game.session === 'race') radio('Strategy: rivals split. ' + [by(1) && by(1) + ' on a 1-stop', by(2) && by(2) + ' on a 2-stop', by(3) && by(3) + ' on a 3-stop'].filter(Boolean).join(', ') + '. ' + onS + ' start on Softs, ' + onH + ' on Hards.', 'info', 7); }, 9000); } }
   game.phase = 'lights'; game.lightsT = 0; game.goAt = 5.6 + Math.random() * 1.4;
   world.setStartLights(0);
   $('board').classList.remove('hidden'); $('tl').classList.remove('hidden'); $('garageBar').classList.add('hidden');
@@ -1082,11 +1118,18 @@ function serviceCar(c) {
   c.dmg.punct = false;
   if (isRace() || c.isPlayer) {
     const wq = weather.average(), comp = isRace() ? nextCompound(c) : (wq > 0.55 ? 'wet' : wq > 0.2 ? 'inter' : 'soft');
-    if (c.plan && c.plan[c.planIdx + 1] && c.plan[c.planIdx + 1][0] === comp) c.planIdx++;
-    else if (c.plan) c.planIdx++;
-    setTyres(c, comp);
+    const nx = c.plan && c.plan[c.planIdx + 1];
+    if (!c.isPlayer && c.pitReason === 'damage' && SLICK(comp) && nx && nx[1] - curLap(c) > game.laps * 0.3) {
+      // an early stop for repairs: keep the planned stop, switch to a tyre that can go the distance until then
+      setTyres(c, (c.stints || []).includes('hard') ? 'medium' : 'hard'); nx[1] = Math.min(game.laps - 1, nx[1] + 1);
+    } else {
+      if (c.plan && c.plan[c.planIdx + 1] && c.plan[c.planIdx + 1][0] === comp) c.planIdx++;
+      else if (c.plan) c.planIdx++;
+      setTyres(c, comp);
+    }
+    c.pitReason = null;
   }
-  c.pits++; c.pitReq = false; c.pit.wait = t;
+  c.pits++; c.pitReq = false; c.pit.wait = t; c.lastPitLap = curLap(c);
   if (c.isPlayer) radio('Stop ' + t.toFixed(1) + 's. ' + COMP[c.tyre.comp].name + 's fitted' + (notes.length ? ', ' + notes.join(', ') : '') + '.', 'info', 5);
 }
 
@@ -1505,13 +1548,37 @@ function pitDecision(c, prevIdx, Tr) {
   const lap = curLap(c), lapsLeft = game.laps - lap, w = weather.average(), comp = c.tyre.comp;
   if (lap >= game.laps) return;
   let reason = null;
-  if (SLICK(comp) && w > 0.32) reason = w > 0.6 ? 'wet' : 'inter';
-  else if (comp === 'inter' && w < 0.12 && lapsLeft >= 1) reason = 'slicks';
+  const S = !c.isPlayer && c.strat, rIn = S ? S.rainIn : 0.32, rOut = S ? S.rainOut : 0.12;
+  if (SLICK(comp) && w > rIn) reason = w > 0.6 ? 'wet' : 'inter';
+  else if (comp === 'inter' && w < rOut && lapsLeft >= 1) reason = 'slicks';
   else if (comp === 'wet' && w < 0.45) reason = 'inter';
   else if (c.dmg.fw > 0.45 || c.dmg.punct || c.dmg.rw > 0.5) reason = 'damage';
   else if (c.plan && c.plan[c.planIdx + 1] && lap >= c.plan[c.planIdx + 1][1] && lapsLeft >= 1) reason = 'plan';
   else if (c.tyre.wear > 1.15 && lapsLeft >= 2) reason = 'wear';
+  if (S && SLICK(comp) && w < 0.2 && lap - c.lastPitLap > 1) {
+    const nx = c.plan && c.plan[c.planIdx + 1], L = game.laps, r = Math.random;
+    // overcut: tyres still good at the planned stop, so stay out a few laps longer
+    if (reason === 'plan' && c.tyre.wear < 0.55 && nx && nx[1] + 3 < L - 2 && r() < S.extend * 0.5) { nx[1] += 1 + Math.floor(r() * 3); reason = null; }
+    if (!reason && lapsLeft >= 3) {
+      const st = standings(), k = st.indexOf(c), ahead = st[k - 1];
+      // a cheap stop under the Safety Car / VSC
+      if (game.flag && (game.flag.type === 'sc' || game.flag.type === 'vsc') && (nx ? nx[1] - lap <= L * 0.35 : c.tyre.wear > 0.45 && lapsLeft > 4) && r() < S.sc) {
+        reason = 'sc'; if (!nx) c.plan.push([lapsLeft < L * 0.3 ? 'soft' : 'medium', lap]);
+        stratRadio(c, c.code + ' pits under the ' + (game.flag.type === 'vsc' ? 'VSC' : 'Safety Car') + '!');
+      // undercut: stuck right behind a car with the stop coming up
+      } else if (nx && ahead && !ahead.pit && nx[1] - lap <= 4 && secsTo(c, ahead) < 1.3 && r() < S.undercut * 0.45) {
+        reason = 'undercut'; stratRadio(c, c.code + ' is trying the undercut on ' + ahead.code + '.');
+      // cover: the car just behind (or just ahead) has stopped, react next time by
+      } else if (nx && nx[1] - lap <= 5 && st.some(o => o !== c && o.lastPitLap === lap - 1 && Math.abs(st.indexOf(o) - k) === 1 && secsTo(c, o) < 3) && r() < S.undercut * 0.6) {
+        reason = 'cover'; stratRadio(c, c.code + ' reacts and pits to cover.');
+      // late free stop for Softs: a big gap behind and nothing to lose
+      } else if (!nx && lapsLeft <= 5 && c.tyre.wear > 0.45 && st[k + 1] && secsTo(c, st[k + 1]) > pitLossEst(Tr) + 3 && r() < S.late * 0.5) {
+        reason = 'late'; c.plan.push(['soft', lap]); stratRadio(c, c.code + ' takes a free stop for Softs.');
+      }
+    }
+  }
   if (!reason) return;
+  c.pitReason = reason;
   if (c.isPlayer) {
     if (c.pitReq) return;
     c.pitReq = true;
@@ -3840,7 +3907,7 @@ function updateSound(dt) {
   sound.update(dt, { on: true, eng: p.spec && p.spec.eng, rpm: p.rpm, throttle: game.phase === 'lights' ? (keys.w ? 1 : 0) : p.inp.throttle, gear: p.gear, speed: Math.abs(p.v), kerb: p.surf === 1, slide: Math.max(Math.abs(p.slip) * 2.5, lock ? 0.6 : 0, p.scrub > 0.9 ? 0.4 : 0) * (weather.N && weather.wetAt(p.idx) > 0.3 ? 0.2 : 1), rain: weather.N ? weather.rainAt(p.idx) : 0, impact: p.impact || 0, rival });
   p.impact = 0;
 }
-await loadCarModel('js/car.bin?v=room29i');
+await loadCarModel('js/car.bin?v=room29j');
 initMenu();
 requestAnimationFrame(frame);
 
